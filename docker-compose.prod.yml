@@ -155,6 +155,7 @@ services:
       - phpmyadmin
     networks:
       - posfinal-network
+      - crossfitpro_default
 
 volumes:
   mysql_data:
@@ -165,3 +166,8 @@ volumes:
 networks:
   posfinal-network:
     driver: bridge
+  # Red del proyecto CrossFitPro (otra app en la misma VPS). El Caddy sirve
+  # terrybox.online apuntando a esos contenedores; declararla aca evita que la
+  # conexion se pierda cada vez que el deploy recrea el contenedor del caddy.
+  crossfitpro_default:
+    external: true
