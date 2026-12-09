@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Rol, type IUser } from '@pos-final/types';
@@ -2369,10 +2369,6 @@ describe('FinanzasPage — móvil (cards ≤600px, D4/D5)', () => {
     setMobileMedia(true);
   });
 
-  const REGISTROS_LABELS = ['#', 'Fecha', 'Hora', 'Cliente', 'Empleada', 'Servicios', 'Productos', 'Dto.%', 'Ajustado', 'Total', 'Método de pago', 'Estado', 'Acciones'];
-  const GASTOS_LABELS = ['Descripción', 'Categoría', 'Monto', 'Fecha', 'Acciones'];
-  const COBRAR_LABELS = ['Cliente / Préstamo', 'Tipo', 'Deuda total', 'Registros', 'Antigüedad', 'Acciones'];
-  const PAGAR_LABELS = ['Empleada', 'Pendiente', 'Liquidado acumulado', 'Sueldo fijo', 'Comisión %'];
 
   const registroFila = {
     id: 1,
@@ -2466,67 +2462,62 @@ describe('FinanzasPage — móvil (cards ≤600px, D4/D5)', () => {
     );
   }
 
-  it('cada celda de Registros expone su data-label en orden (contrato de cards móviles)', async () => {
+  it('Registros usa el DataTable como cards en móvil', async () => {
     renderMobilePage();
 
     await screen.findByText('Ana Gómez');
     await screen.findByText('Lina Pérez');
-    const rows = await screen.findAllByRole('row');
-    // thead + 2 filas de datos
-    expect(rows).toHaveLength(3);
-    rows.slice(1).forEach((row) => {
-      const cells = within(row).getAllByRole('cell');
-      expect(cells).toHaveLength(REGISTROS_LABELS.length);
-      cells.forEach((cell, i) => {
-        expect(cell).toHaveAttribute('data-label', REGISTROS_LABELS[i]);
-      });
-    });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Registros de ventas' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    const card = screen.getByText('Ana Gómez').closest('[role="listitem"]') as HTMLElement;
+    for (const label of ['Fecha', 'Empleado', 'Servicios', 'Productos', 'Total', 'Método de pago', 'Estado']) {
+      expect(within(card).getByText(label)).toBeInTheDocument();
+    }
+    expect(within(card).queryByText('#')).not.toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Ver detalle' })).toBeInTheDocument();
   });
 
-  it('cada celda de Gastos expone su data-label en orden (contrato de cards móviles)', async () => {
+  it('Gastos usa el DataTable como cards en móvil', async () => {
     renderMobilePage();
 
     fireEvent.click(await screen.findByRole('button', { name: '💸 Gastos' }));
     await screen.findByText('Arriendo local');
 
-    const fila = screen.getByText('Arriendo local').closest('tr')!;
-    const cells = within(fila).getAllByRole('cell');
-    expect(cells).toHaveLength(GASTOS_LABELS.length);
-    cells.forEach((cell, i) => {
-      expect(cell).toHaveAttribute('data-label', GASTOS_LABELS[i]);
-    });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Gastos' })).toBeInTheDocument();
+    const card = screen.getByText('Arriendo local').closest('[role="listitem"]') as HTMLElement;
+    for (const label of ['Categoría', 'Monto', 'Fecha']) {
+      expect(within(card).getByText(label)).toBeInTheDocument();
+    }
+    expect(within(card).getByRole('button', { name: 'Eliminar' })).toBeInTheDocument();
   });
 
-  it('cada celda de Cuentas (Cobrar y Pagar) expone su data-label en orden (contrato de cards móviles)', async () => {
+  it('Cuentas usa DataTable como cards en móvil (Cobrar y Pagar)', async () => {
     renderMobilePage();
 
     fireEvent.click(await screen.findByRole('button', { name: '💳 Cuentas' }));
     await screen.findByText('Ana Gómez');
 
-    const ana = screen.getByText('Ana Gómez');
-    const anaRow = ana.closest('tr')!;
-    const anaCells = within(anaRow).getAllByRole('cell');
-    expect(anaCells).toHaveLength(COBRAR_LABELS.length);
-    anaCells.forEach((cell, i) => {
-      expect(cell).toHaveAttribute('data-label', COBRAR_LABELS[i]);
-    });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Cuentas por cobrar' })).toBeInTheDocument();
+    const anaCard = screen.getByText('Ana Gómez').closest('[role="listitem"]') as HTMLElement;
+    for (const label of ['Tipo', 'Deuda total', 'Registros', 'Antigüedad']) {
+      expect(within(anaCard).getByText(label)).toBeInTheDocument();
+    }
 
     fireEvent.click(screen.getByRole('button', { name: /por pagar/i }));
-    const maria = await screen.findByText('María Torres');
-    const mariaRow = maria.closest('tr')!;
-    const mariaCells = within(mariaRow).getAllByRole('cell');
-    expect(mariaCells).toHaveLength(PAGAR_LABELS.length);
-    mariaCells.forEach((cell, i) => {
-      expect(cell).toHaveAttribute('data-label', PAGAR_LABELS[i]);
-    });
+    await screen.findByText('María Torres');
+    expect(screen.getByRole('list', { name: 'Pagos pendientes' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Empleados al día' })).toBeInTheDocument();
 
-    const sofia = screen.getByText('Sofía Ruiz');
-    const sofiaRow = sofia.closest('tr')!;
-    const sofiaCells = within(sofiaRow).getAllByRole('cell');
-    expect(sofiaCells).toHaveLength(PAGAR_LABELS.length);
-    sofiaCells.forEach((cell, i) => {
-      expect(cell).toHaveAttribute('data-label', PAGAR_LABELS[i]);
-    });
+    const mariaCard = screen.getByText('María Torres').closest('[role="listitem"]') as HTMLElement;
+    for (const label of ['Pendiente', 'Liquidado acumulado', 'Sueldo fijo', 'Comisión %']) {
+      expect(within(mariaCard).getByText(label)).toBeInTheDocument();
+    }
+    const sofiaCard = screen.getByText('Sofía Ruiz').closest('[role="listitem"]') as HTMLElement;
+    expect(within(sofiaCard).getByText('Al día')).toBeInTheDocument();
   });
 
   it('el modal de detalle de Registro usa las clases bottom-sheet en móvil (D10)', async () => {
@@ -2647,6 +2638,10 @@ describe('FinanzasPage — móvil (cards ≤600px, D4/D5)', () => {
   });
 });
 
+afterEach(() => {
+  setMobileMedia(false);
+});
+
 describe('FinanzasPage — Nómina: insumo informativo por rol (PR3)', () => {
   const fmt = (n: number) =>
     new Intl.NumberFormat('es-CO', {
@@ -2742,6 +2737,10 @@ describe('FinanzasPage — Nómina: insumo informativo por rol (PR3)', () => {
 });
 
 describe('FinanzasPage — Registros: paginación server-side por estado/tipo (PR5)', () => {
+  beforeEach(() => {
+    setMobileMedia(false);
+  });
+
   function registroRow(
     overrides: Partial<{ id: number; estado: string }> = {},
   ) {
@@ -3346,7 +3345,8 @@ describe('FinanzasPage — detalle del registro (rediseño T2)', () => {
     expect(within(lineRow).getAllByText(fmt(60000))).toHaveLength(2);
     expect(within(lineRow).queryByText(fmt(80000))).not.toBeInTheDocument();
 
-    const totalRow = within(table).getByText('Total ítems').closest('tr') as HTMLElement;
+    // The subtotal summary now lives right below the DataTable (not in a tfoot).
+    const totalRow = within(dialog).getByText('Total ítems').parentElement as HTMLElement;
     expect(within(totalRow).getByText(fmt(60000))).toBeInTheDocument();
 
     // The list → discount → actual flow stays visible.

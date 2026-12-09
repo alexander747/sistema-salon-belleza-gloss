@@ -5,7 +5,8 @@ import type { IRegistroServicioRepository } from '../../../domain/ports/IRegistr
 import type { IClienteRepository } from '../../../../personas/domain/ports/IClienteRepository';
 import type { IProductoRepository } from '../../../../catalogo/domain/ports/IProductoRepository';
 import type { ICajaRepository } from '../../../domain/ports/ICajaRepository';
-import { NotFoundError, UnprocessableEntityError } from '../../../../../shared/errors';
+import { UnprocessableEntityError } from '../../../../../shared/errors';
+import { assertSalonResource } from '../../../../../shared/tenant';
 
 export interface AnularRegistroInput {
   id: number;
@@ -26,10 +27,11 @@ export class AnularRegistroUseCase {
   ) {}
 
   async execute(input: AnularRegistroInput): Promise<void> {
-    const registro = await this.registroRepo.findById(input.id);
-    if (!registro) {
-      throw new NotFoundError('Registro no encontrado');
-    }
+    const registro = assertSalonResource(
+      await this.registroRepo.findById(input.id),
+      input.salonId,
+      'Registro no encontrado',
+    );
 
     // Guard: no se anula un registro ya liquidado (estaPagadaEmpleada=true).
     // Anularlo después de liquidado rompería la consistencia del dinero ya

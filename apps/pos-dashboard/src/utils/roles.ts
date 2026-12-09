@@ -47,6 +47,7 @@ const PAGE_VENTAS = '/ventas';
 const PAGE_FINANZAS = '/finanzas';
 const PAGE_PRESTAMOS = '/prestamos';
 const PAGE_HORARIOS = '/horarios';
+const PAGE_AJUSTES = '/ajustes';
 
 export const ALL_PAGES = [
   PAGE_DASHBOARD,
@@ -60,6 +61,7 @@ export const ALL_PAGES = [
   PAGE_FINANZAS,
   PAGE_PRESTAMOS,
   PAGE_HORARIOS,
+  PAGE_AJUSTES,
 ];
 
 /**
@@ -80,12 +82,14 @@ export const ROLE_PAGES: Record<number, string[]> = {
     PAGE_CLIENTES,
     PAGE_SERVICIOS,
     PAGE_FINANZAS,
+    PAGE_AJUSTES,
   ],
   [Rol.RECEPCIONISTA]: [
     PAGE_CITAS,
     PAGE_CLIENTES,
     PAGE_VENTAS,
     PAGE_FINANZAS,
+    PAGE_AJUSTES,
   ],
   [Rol.CONTADOR]: [
     PAGE_DASHBOARD,
@@ -94,6 +98,7 @@ export const ROLE_PAGES: Record<number, string[]> = {
     PAGE_SERVICIOS,
     PAGE_PRODUCTOS,
     PAGE_CATEGORIAS,
+    PAGE_AJUSTES,
   ],
 };
 

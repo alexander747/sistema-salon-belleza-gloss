@@ -15,6 +15,7 @@ export interface ISalon {
   logoUrl?: string;
   colorPrimario?: string;
   colorSecundario?: string;
+  colorDominante?: string;
   tema?: string;
   activo: boolean;
   apiKeyN8n: string;

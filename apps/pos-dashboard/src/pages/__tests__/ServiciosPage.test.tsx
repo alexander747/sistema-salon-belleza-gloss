@@ -314,7 +314,7 @@ describe('ServiciosPage — modo de costo (FIJO | POR_GRAMO)', () => {
   }, 20000);
 });
 
-describe('ServiciosPage — móvil (grid apilado ≤640px)', () => {
+describe('ServiciosPage — móvil (DataTable como cards)', () => {
   beforeEach(() => {
     mockGet.mockReset();
     mockPost.mockReset();
@@ -323,9 +323,7 @@ describe('ServiciosPage — móvil (grid apilado ≤640px)', () => {
     setMobileMedia(true);
   });
 
-  const ROW_LABELS = ['Nombre', 'Duración', 'Precio', 'Costo base insumos', 'Categoría', 'Estado', 'Creado', 'Modificado', 'Acciones'];
-
-  it('cada celda de fila expone su data-label en orden (contrato de grids apilados)', async () => {
+  it('renderiza cards con los campos clave y sin tabla horizontal', async () => {
     defaultApiMock([
       servicio,
       { ...servicio, id: 2, nombre: 'Manicure', precioBase: 25000 },
@@ -333,20 +331,20 @@ describe('ServiciosPage — móvil (grid apilado ≤640px)', () => {
 
     renderPage();
 
-    // Esperar a que las filas de datos rendericen (no el skeleton)
     await screen.findByText('Corte de cabello', {}, WAIT);
     await screen.findByText('Manicure', {}, WAIT);
-    const rows = [screen.getByText('Corte de cabello'), screen.getByText('Manicure')].map(
-      (cell) => cell.parentElement as HTMLElement,
-    );
-    expect(rows).toHaveLength(2);
-    rows.forEach((row) => {
-      const cells = row.querySelectorAll('[data-label]');
-      expect(cells).toHaveLength(ROW_LABELS.length);
-      cells.forEach((cell, i) => {
-        expect(cell).toHaveAttribute('data-label', ROW_LABELS[i]);
-      });
-    });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Servicios' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    const card = screen.getByText('Corte de cabello').closest('[role="listitem"]') as HTMLElement;
+    for (const label of ['Duración', 'Precio', 'Costo insumos', 'Categoría', 'Estado']) {
+      expect(within(card).getByText(label)).toBeInTheDocument();
+    }
+    expect(within(card).getByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Eliminar' })).toBeInTheDocument();
+    // Creado/Modificado quedan fuera de la card para no saturarla.
+    expect(within(card).queryByText('Creado')).not.toBeInTheDocument();
   });
 
   it('el modal de crear servicio usa las clases bottom-sheet en móvil (D10)', async () => {

@@ -166,7 +166,7 @@ describe('RegistroController', () => {
       await controller.get(req, res, next);
 
       expect(res.json).toHaveBeenCalledWith(expected);
-      expect(mockGetUseCase.execute).toHaveBeenCalledWith({ id: 1 });
+      expect(mockGetUseCase.execute).toHaveBeenCalledWith({ id: 1, salonId: 1 });
     });
   });
 
@@ -202,6 +202,62 @@ describe('RegistroController', () => {
     });
   });
 
+  it('strips costoInsumosOverride for non-privileged roles (anti-fraude de comisión)', async () => {
+    mockCreateUseCase.execute.mockResolvedValue({ id: 1 });
+    const req = {
+      salonId: 1,
+      user: { rol: Rol.RECEPCIONISTA },
+      body: {
+        clienteId: 1,
+        usuarioId: 2,
+        serviciosItems: [
+          { servicioId: 1, nombreServicio: 'Corte', precioServicio: 30000, costoInsumosOverride: 999999 },
+        ],
+      },
+    } as unknown as Request;
+    const res = {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn(),
+    } as unknown as Response;
+
+    await controller.create(req, res, next);
+
+    expect(mockCreateUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serviciosItems: [
+          expect.not.objectContaining({ costoInsumosOverride: expect.anything() }),
+        ],
+      }),
+    );
+  });
+
+  it('keeps costoInsumosOverride for a privileged role', async () => {
+    mockCreateUseCase.execute.mockResolvedValue({ id: 1 });
+    const req = {
+      salonId: 1,
+      user: { rol: Rol.DUEÑA },
+      body: {
+        clienteId: 1,
+        usuarioId: 2,
+        serviciosItems: [
+          { servicioId: 1, nombreServicio: 'Corte', precioServicio: 30000, costoInsumosOverride: 5000 },
+        ],
+      },
+    } as unknown as Request;
+    const res = {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn(),
+    } as unknown as Response;
+
+    await controller.create(req, res, next);
+
+    expect(mockCreateUseCase.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serviciosItems: [expect.objectContaining({ costoInsumosOverride: 5000 })],
+      }),
+    );
+  });
+
   describe('anular', () => {
     it('should return 204 on success', async () => {
       mockAnularUseCase.execute.mockResolvedValue(undefined);
@@ -212,13 +268,13 @@ describe('RegistroController', () => {
       } as unknown as Request;
       const res = {
         status: vi.fn().mockReturnThis(),
-        send: vi.fn(),
+        json: vi.fn(),
       } as unknown as Response;
 
       await controller.anular(req, res, next);
 
-      expect(res.status).toHaveBeenCalledWith(204);
-      expect(res.send).toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(null);
       expect(mockAnularUseCase.execute).toHaveBeenCalledWith({
         id: 5,
         salonId: 1,

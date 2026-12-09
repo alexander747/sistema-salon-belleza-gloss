@@ -60,6 +60,10 @@ export class SalonEntity extends BaseEntity {
   @Column({ type: 'varchar', length: 7, nullable: true })
   colorSecundario: string;
 
+  /** 60% dominant brand color (page backdrop tint); colorPrimario stays the 10% accent. */
+  @Column({ type: 'varchar', length: 7, nullable: true })
+  colorDominante: string;
+
   @Column({ type: 'varchar', length: 50, nullable: true })
   tema: string;
 

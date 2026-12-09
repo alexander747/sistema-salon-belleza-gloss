@@ -65,6 +65,7 @@ export class RegistroController {
     try {
       const result = await this.getUseCase.execute({
         id: Number(req.params.id),
+        salonId: req.salonId!,
       });
       res.json(result);
     } catch (error) {
@@ -74,8 +75,21 @@ export class RegistroController {
 
   create = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      const body = { ...req.body };
+
+      // `costoInsumosOverride` changes the commission base. The UI does not
+      // expose it (the cost is read-only), so only privileged roles may send
+      // it; a receptionist/manicurista request that includes it is sanitized.
+      if (Array.isArray(body.serviciosItems) && !isPrivilegedRole(req.user?.rol)) {
+        body.serviciosItems = body.serviciosItems.map((line: Record<string, unknown>) => {
+          const sanitized = { ...line };
+          delete sanitized.costoInsumosOverride;
+          return sanitized;
+        });
+      }
+
       const result = await this.createUseCase.execute({
-        ...req.body,
+        ...body,
         salonId: req.salonId!,
       });
       res.status(201).json(result);
@@ -90,7 +104,7 @@ export class RegistroController {
         id: Number(req.params.id),
         salonId: req.salonId!,
       });
-      res.status(204).send();
+      res.status(200).json(null);
     } catch (error) {
       next(error);
     }

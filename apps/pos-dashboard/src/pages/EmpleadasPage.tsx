@@ -1,12 +1,12 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Button, Skeleton } from '@pos-final/ui';
+import { Button, Skeleton, DataTable, DataTableActionButton, StatusBadge } from '@pos-final/ui';
+import type { DataTableColumn } from '@pos-final/ui';
 import { Rol, type IUser } from '@pos-final/types';
 import api from '../services/api.js';
 import SalonSwitcher from '../components/SalonSwitcher.js';
 import PaginationBar from '../components/PaginationBar.js';
-import TableSkeleton from '../components/TableSkeleton.js';
 import MoneyInput from '../components/MoneyInput.js';
 import { extractApiErrorMessage } from '../utils/apiErrors.js';
 import { formatCalendarDate, formatCurrency } from '../utils/format.js';
@@ -355,6 +355,106 @@ const EmpleadasPage: React.FC = () => {
     }
   };
 
+  const empleadaColumns: DataTableColumn<Empleada>[] = [
+    {
+      key: 'nombre',
+      header: 'Empleado',
+      isTitle: true,
+      render: (empleada) => (
+        <span style={{ fontWeight: 600 }}>
+          {empleada.avatar ? `${empleada.avatar} ` : ''}
+          {empleada.nombre}
+        </span>
+      ),
+    },
+    {
+      key: 'email',
+      header: 'Email',
+      mobileHidden: true,
+      render: (empleada) => (
+        <span style={{ color: 'var(--text-secondary)' }}>{empleada.email || '—'}</span>
+      ),
+    },
+    {
+      key: 'rol',
+      header: 'Rol',
+      width: '130px',
+      mobileLabel: 'Rol',
+      render: (empleada) => (
+        <span className={`${styles.rolBadge} ${ROL_STYLES[empleada.rol] || styles.rolBlue}`}>
+          {ROL_LABELS[empleada.rol] || 'Desconocido'}
+        </span>
+      ),
+    },
+    {
+      key: 'whatsapp',
+      header: 'WhatsApp',
+      mobileLabel: 'WhatsApp',
+      render: (empleada) =>
+        empleada.numeroWhatsApp ? formatPhone(empleada.numeroWhatsApp) : '—',
+    },
+    {
+      key: 'pago',
+      header: 'Pago',
+      mobileLabel: 'Pago',
+      render: (empleada) => (
+        <span>
+          {empleada.sueldoFijo > 0 && empleada.porcentajeComisionServicio > 0
+            ? `${formatCurrency(empleada.sueldoFijo)} + ${empleada.porcentajeComisionServicio}%`
+            : empleada.sueldoFijo > 0
+              ? formatCurrency(empleada.sueldoFijo)
+              : empleada.porcentajeComisionServicio != null
+                ? `${empleada.porcentajeComisionServicio}%`
+                : '—'}
+          {empleada.frecuenciaPago ? (
+            <span className={styles.frecuenciaBadge}>{empleada.frecuenciaPago}</span>
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      key: 'activo',
+      header: 'Estado',
+      width: '105px',
+      mobileLabel: 'Estado',
+      render: (empleada) => (
+        <StatusBadge tone={empleada.activo ? 'success' : 'neutral'}>
+          {empleada.activo ? 'Activo' : 'Inactivo'}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'creado',
+      header: 'Creado',
+      mobileHidden: true,
+      width: '110px',
+      render: (empleada) =>
+        empleada.creadoEn ? new Date(empleada.creadoEn).toLocaleDateString('es-CO') : '—',
+    },
+    {
+      key: 'modificado',
+      header: 'Modificado',
+      mobileHidden: true,
+      width: '110px',
+      render: (empleada) =>
+        empleada.actualizadoEn ? new Date(empleada.actualizadoEn).toLocaleDateString('es-CO') : '—',
+    },
+    {
+      key: 'nacimiento',
+      header: 'Nacimiento',
+      mobileHidden: true,
+      width: '115px',
+      render: (empleada) =>
+        empleada.fechaNacimiento
+          ? formatCalendarDate(
+              empleada.fechaNacimiento,
+              { day: '2-digit', month: '2-digit', year: 'numeric' },
+              'es-CO',
+            )
+          : '—',
+    },
+  ];
+
   /* ── Animation variants ── */
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -490,26 +590,36 @@ const EmpleadasPage: React.FC = () => {
             </div>
           )}
 
-          {/* ── Content ── */}
-          {loading ? (
-            <TableSkeleton
-              columns={['Nombre', 'Email', 'Rol', 'WhatsApp', 'Pago', 'Activo', 'Creado', 'Modificado', 'Nacimiento', 'Acciones']}
-              rows={5}
-            />
-          ) : error ? (
-            <RenderError error={error} onRetry={fetchEmpleadas} />
-          ) : filteredEmpleadas.length === 0 ? (
-            <RenderEmpty search={search} filtroEstado={filtroEstado} onCreate={openCreate} />
-          ) : (
-            <>
-              <RenderTable
-                empleadas={paginatedEmpleadas}
-                containerVariants={containerVariants}
-                itemVariants={itemVariants}
-                onEdit={openEdit}
-                onToggleActivo={handleToggleActivo}
-                togglingId={togglingId}
-              />
+          {/* ── Content (sistema único de tablas) ── */}
+          <DataTable<Empleada>
+            ariaLabel="Empleados"
+            columns={empleadaColumns}
+            rows={paginatedEmpleadas}
+            getRowId={(empleada) => empleada.id}
+            loading={loading}
+            error={error ? <RenderError error={error} onRetry={fetchEmpleadas} /> : undefined}
+            empty={
+              <RenderEmpty search={search} filtroEstado={filtroEstado} onCreate={openCreate} />
+            }
+            actions={{
+              header: 'Acciones',
+              render: (empleada) => (
+                <>
+                  <DataTableActionButton aria-label="Editar" onClick={() => openEdit(empleada)}>
+                    Editar
+                  </DataTableActionButton>
+                  <DataTableActionButton
+                    aria-label={empleada.activo ? 'Desactivar empleado' : 'Activar empleado'}
+                    variant={empleada.activo ? 'danger' : 'primary'}
+                    onClick={() => handleToggleActivo(empleada)}
+                    disabled={togglingId === empleada.id}
+                  >
+                    {empleada.activo ? 'Desactivar' : 'Activar'}
+                  </DataTableActionButton>
+                </>
+              ),
+            }}
+            footer={
               <PaginationBar
                 page={page}
                 totalPages={totalPages}
@@ -518,8 +628,8 @@ const EmpleadasPage: React.FC = () => {
                 onPrev={() => setPage((p) => Math.max(1, p - 1))}
                 onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
               />
-            </>
-          )}
+            }
+          />
 
       {/* ── Create Modal ── */}
       <AnimatePresence>
@@ -570,9 +680,8 @@ interface RenderErrorProps {
 }
 
 const RenderError: React.FC<RenderErrorProps> = ({ error, onRetry }) => (
-  <div className={styles.tableWrapper}>
-    <div className={styles.emptyState}>
-      <span className={styles.emptyIcon}>⚠️</span>
+  <>
+    <span className={styles.emptyIcon} aria-hidden="true">⚠️</span>
       <p
         style={{
           fontFamily: "'DM Sans', sans-serif",
@@ -583,11 +692,10 @@ const RenderError: React.FC<RenderErrorProps> = ({ error, onRetry }) => (
       >
         {error}
       </p>
-      <Button variant="secondary" size="sm" onClick={onRetry}>
-        Reintentar
-      </Button>
-    </div>
-  </div>
+    <Button variant="secondary" size="sm" onClick={onRetry}>
+      Reintentar
+    </Button>
+  </>
 );
 
 /* ================================================================ */
@@ -601,173 +709,38 @@ interface RenderEmptyProps {
 }
 
 const RenderEmpty: React.FC<RenderEmptyProps> = ({ search, filtroEstado, onCreate }) => (
-  <div className={styles.tableWrapper}>
+  <>
     {search.trim() ? (
-      <div className={styles.emptyState}>
-        <span className={styles.emptyIcon}>🔍</span>
-        <p
-          style={{
-            fontFamily: "'DM Sans', sans-serif",
-            fontSize: '0.875rem',
-            color: 'var(--text-secondary)',
-          }}
-        >
+      <>
+        <span className={styles.emptyIcon} aria-hidden="true">🔍</span>
+        <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '0.875rem' }}>
           No se encontraron empleados para «{search}»
         </p>
-      </div>
+      </>
     ) : filtroEstado !== 'TODOS' ? (
-      <div className={styles.emptyState}>
-        <span className={styles.emptyIcon}>👩‍💼</span>
+      <>
+        <span className={styles.emptyIcon} aria-hidden="true">👩‍💼</span>
         <h3 className={styles.emptyTitle}>
           No hay empleados {filtroEstado === 'ACTIVOS' ? 'activos' : 'inactivos'}
         </h3>
         <p className={styles.emptySubtitle}>
           Cambiá el filtro a «Todos» para ver el listado completo.
         </p>
-      </div>
+      </>
     ) : (
-      <div className={styles.emptyState}>
-        <span className={styles.emptyIcon}>👩‍💼</span>
+      <>
+        <span className={styles.emptyIcon} aria-hidden="true">👩‍💼</span>
         <h3 className={styles.emptyTitle}>No hay empleados registrados</h3>
         <p className={styles.emptySubtitle}>
           Agregá tu primer empleado para gestionar turnos, comisiones y roles
           dentro del salón.
         </p>
-        <motion.button
-          style={primaryBtnStyle}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          onClick={onCreate}
-        >
+        <button type="button" style={primaryBtnStyle} onClick={onCreate}>
           Crear primer empleado
-        </motion.button>
-      </div>
+        </button>
+      </>
     )}
-  </div>
-);
-
-/* ================================================================ */
-/*  SUB-COMPONENT: Empleada Table                                     */
-/* ================================================================ */
-
-interface RenderTableProps {
-  empleadas: Empleada[];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  containerVariants: any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  itemVariants: any;
-  onEdit: (e: Empleada) => void;
-  onToggleActivo: (e: Empleada) => void;
-  togglingId: number | null;
-}
-
-const RenderTable: React.FC<RenderTableProps> = ({
-  empleadas,
-  containerVariants,
-  itemVariants,
-  onEdit,
-  onToggleActivo,
-  togglingId,
-}) => (
-  <motion.div
-    className={styles.tableWrapper}
-    variants={containerVariants}
-    initial="hidden"
-    animate="show"
-    style={{ overflowX: 'auto' }}
-  >
-    <table className={styles.table}>
-      <thead className={styles.tableHead}>
-        <tr>
-          <th>Nombre</th>
-          <th>Email</th>
-          <th>Rol</th>
-          <th>WhatsApp</th>
-          <th>Pago</th>
-          <th>Activo</th>
-          <th>Creado</th>
-          <th>Modificado</th>
-          <th>Nacimiento</th>
-          <th>Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        {empleadas.map((empleada) => (
-          <motion.tr
-            key={empleada.id}
-            className={styles.tableRow}
-            variants={itemVariants}
-          >
-            <td style={{ fontWeight: 500 }} data-label="Nombre">
-              {empleada.avatar && (
-                <span style={{ marginRight: '0.35rem' }}>{empleada.avatar}</span>
-              )}
-              {empleada.nombre}
-            </td>
-            <td style={{ color: 'var(--text-secondary)' }} data-label="Email">
-              {empleada.email || '—'}
-            </td>
-            <td data-label="Rol">
-              <span
-                className={`${styles.rolBadge} ${ROL_STYLES[empleada.rol] || styles.rolBlue}`}
-              >
-                {ROL_LABELS[empleada.rol] || 'Desconocido'}
-              </span>
-            </td>
-            <td style={{ color: 'var(--text-secondary)' }} data-label="WhatsApp">
-              {empleada.numeroWhatsApp ? formatPhone(empleada.numeroWhatsApp) : '—'}
-            </td>
-            <td data-label="Pago">
-              {empleada.sueldoFijo > 0 && empleada.porcentajeComisionServicio > 0
-                ? `${formatCurrency(empleada.sueldoFijo)} + ${empleada.porcentajeComisionServicio}%`
-                : empleada.sueldoFijo > 0
-                  ? formatCurrency(empleada.sueldoFijo)
-                  : empleada.porcentajeComisionServicio != null
-                    ? `${empleada.porcentajeComisionServicio}%`
-                    : '—'}
-              {empleada.frecuenciaPago ? (
-                <span className={styles.frecuenciaBadge}>{empleada.frecuenciaPago}</span>
-              ) : null}
-            </td>
-            <td data-label="Activo">
-              <div className={styles.toggleWrapper}>
-                <button
-                  className={`${styles.toggle} ${empleada.activo ? styles.toggleActive : ''}`}
-                  onClick={() => onToggleActivo(empleada)}
-                  disabled={togglingId === empleada.id}
-                  aria-label={empleada.activo ? 'Desactivar empleado' : 'Activar empleado'}
-                  title={empleada.activo ? 'Desactivar' : 'Activar'}
-                >
-                  <span className={styles.toggleKnob} />
-                </button>
-              </div>
-            </td>
-            <td style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }} data-label="Creado">
-              {empleada.creadoEn ? new Date(empleada.creadoEn).toLocaleDateString('es-CL') : '—'}
-            </td>
-            <td style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }} data-label="Modificado">
-              {empleada.actualizadoEn ? new Date(empleada.actualizadoEn).toLocaleDateString('es-CL') : '—'}
-            </td>
-            <td style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }} data-label="Nacimiento">
-              {empleada.fechaNacimiento ? formatCalendarDate(empleada.fechaNacimiento, { day: '2-digit', month: '2-digit', year: 'numeric' }, 'es-CL') : '—'}
-            </td>
-            <td data-label="Acciones">
-              <div style={{ display: 'flex', gap: '0.15rem' }}>
-                <button
-                  className={styles.actionBtn}
-                  onClick={() => onEdit(empleada)}
-                  title="Editar"
-                  aria-label="Editar"
-                >
-                  ✏️
-                </button>
-              </div>
-            </td>
-          </motion.tr>
-        ))}
-      </tbody>
-    </table>
-  </motion.div>
+  </>
 );
 
 /* ================================================================ */

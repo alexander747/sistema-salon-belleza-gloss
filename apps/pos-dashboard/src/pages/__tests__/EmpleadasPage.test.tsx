@@ -597,9 +597,7 @@ describe('EmpleadasPage — móvil (cards ≤600px)', () => {
     setMobileMedia(true);
   });
 
-  const ROW_LABELS = ['Nombre', 'Email', 'Rol', 'WhatsApp', 'Pago', 'Activo', 'Creado', 'Modificado', 'Nacimiento', 'Acciones'];
-
-  it('cada celda de fila expone su data-label en orden (contrato de cards móviles)', async () => {
+  it('renderiza cards con rol, pago y estado, sin tabla horizontal', async () => {
     defaultApiMock([
       {
         id: 1,
@@ -627,18 +625,21 @@ describe('EmpleadasPage — móvil (cards ≤600px)', () => {
 
     renderPage();
 
-    // Esperar a que la tabla renderice las filas de datos (no el skeleton)
-    await screen.findByText('Ana');
-    const rows = await screen.findAllByRole('row');
-    // thead + 2 filas de datos
-    expect(rows).toHaveLength(3);
-    rows.slice(1).forEach((row) => {
-      const cells = within(row).getAllByRole('cell');
-      expect(cells).toHaveLength(ROW_LABELS.length);
-      cells.forEach((cell, i) => {
-        expect(cell).toHaveAttribute('data-label', ROW_LABELS[i]);
-      });
-    });
+    await screen.findByText(/Ana/);
+    await screen.findByText(/Rosa/);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Empleados' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    const card = screen.getByText(/Ana/).closest('[role="listitem"]') as HTMLElement;
+    for (const label of ['Rol', 'WhatsApp', 'Pago', 'Estado']) {
+      expect(within(card).getByText(label)).toBeInTheDocument();
+    }
+    expect(within(card).queryByText('Email')).not.toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(
+      within(card).getByRole('button', { name: 'Desactivar empleado' }),
+    ).toBeInTheDocument();
   });
 
   it('el modal de crear empleado usa las clases bottom-sheet en móvil (D10)', async () => {

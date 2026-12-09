@@ -152,6 +152,7 @@ describe('CompletarCitaUseCase × cantidad (integración con CreateRegistroUseCa
   it('cantidad=2 → persiste 2 items y totalServicios=40000', async () => {
     const result = (await useCase.execute({
       id: 1,
+      salonId: 3,
       usuarioId: 2,
       registro: registroConItems(2, 40000),
     })) as { registro: { totalServicios: number } };
@@ -169,6 +170,7 @@ describe('CompletarCitaUseCase × cantidad (integración con CreateRegistroUseCa
   it('cantidad=3 → persiste 3 items y totalServicios=60000 (triangulación)', async () => {
     const result = (await useCase.execute({
       id: 1,
+      salonId: 3,
       usuarioId: 2,
       registro: registroConItems(3, 60000),
     })) as { registro: { totalServicios: number } };
@@ -180,6 +182,7 @@ describe('CompletarCitaUseCase × cantidad (integración con CreateRegistroUseCa
   it('cantidad=1 (legacy) → 1 item y totalServicios=20000', async () => {
     const result = (await useCase.execute({
       id: 1,
+      salonId: 3,
       usuarioId: 2,
       registro: registroConItems(1, 20000),
     })) as { registro: { totalServicios: number } };

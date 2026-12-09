@@ -5,7 +5,8 @@ import api from '../services/api.js';
 import { prestamoService, type Prestamo, type PagoPrestamo } from '../services/prestamoService.js';
 import SalonSwitcher from '../components/SalonSwitcher.js';
 import PaginationBar from '../components/PaginationBar.js';
-import TableSkeleton from '../components/TableSkeleton.js';
+import { DataTable, DataTableActionButton, StatusBadge } from '@pos-final/ui';
+import type { DataTableColumn } from '@pos-final/ui';
 import MoneyInput from '../components/MoneyInput.js';
 import { formatCalendarDate, formatCurrency } from '../utils/format.js';
 import styles from './PrestamosPage.module.css';
@@ -49,25 +50,6 @@ const ghostBtnStyle: React.CSSProperties = {
 };
 
 /* ── Helpers ── */
-
-function getEstadoBadgeClass(estado: string): string {
-  switch (estado) {
-    case 'ACTIVO':
-      return `${styles.badge} ${styles.badgeWarning}`;
-    case 'PAGADO':
-      return `${styles.badge} ${styles.badgeSuccess}`;
-    case 'CANCELADO':
-      return `${styles.badge} ${styles.badgeDanger}`;
-    default:
-      return styles.badge;
-  }
-}
-
-function getTipoPagoBadgeClass(tipo: string): string {
-  return tipo === 'LIQUIDACION'
-    ? `${styles.badge} ${styles.badgeInfo}`
-    : `${styles.badge} ${styles.badgeWarning}`;
-}
 
 /* ================================================================ */
 /*  MAIN COMPONENT                                                    */
@@ -261,6 +243,125 @@ const PrestamosPage: React.FC = () => {
     }
   };
 
+  const prestamoColumns: DataTableColumn<Prestamo>[] = [
+    {
+      key: 'deudor',
+      header: 'Deudor',
+      isTitle: true,
+      render: (p) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
+          <span style={{ fontWeight: 600 }}>{p.nombreEmpleado ?? p.nombreTercero ?? '—'}</span>
+          {p.nombreEmpleado && p.nombreTercero && (
+            <span style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>{p.nombreTercero}</span>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'monto',
+      header: 'Monto',
+      align: 'right',
+      width: '120px',
+      mobileLabel: 'Monto',
+      render: (p) => formatCurrency(Number(p.monto)),
+    },
+    {
+      key: 'saldo',
+      header: 'Saldo pendiente',
+      align: 'right',
+      width: '145px',
+      mobileLabel: 'Saldo pendiente',
+      render: (p) => (
+        <span
+          style={{
+            fontWeight: 600,
+            color: Number(p.saldoPendiente) > 0 ? 'var(--accent)' : 'var(--success)',
+          }}
+        >
+          {formatCurrency(Number(p.saldoPendiente))}
+        </span>
+      ),
+    },
+    {
+      key: 'estado',
+      header: 'Estado',
+      width: '115px',
+      mobileLabel: 'Estado',
+      render: (p) => {
+        const tone =
+          p.estado === 'ACTIVO' ? 'warning' : p.estado === 'PAGADO' ? 'success' : 'neutral';
+        return <StatusBadge tone={tone}>{p.estado}</StatusBadge>;
+      },
+    },
+    {
+      key: 'motivo',
+      header: 'Motivo',
+      mobileHidden: true,
+      render: (p) => (
+        <span style={{ color: p.motivo ? 'var(--text-primary)' : 'var(--text-dim)', fontStyle: p.motivo ? 'normal' : 'italic' }}>
+          {p.motivo || 'Sin motivo'}
+        </span>
+      ),
+    },
+    {
+      key: 'fecha',
+      header: 'Fecha',
+      width: '115px',
+      mobileHidden: true,
+      render: (p) => formatCalendarDate(p.fechaCreacion),
+    },
+  ];
+
+  const pagoColumns: DataTableColumn<PagoPrestamo>[] = [
+    {
+      key: 'fecha',
+      header: 'Fecha',
+      isTitle: true,
+      width: '115px',
+      render: (pago) => (
+        <span style={{ fontWeight: 600 }}>{formatCalendarDate(pago.fechaPago)}</span>
+      ),
+    },
+    {
+      key: 'monto',
+      header: 'Monto',
+      align: 'right',
+      width: '120px',
+      mobileLabel: 'Monto',
+      render: (pago) => (
+        <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
+          {formatCurrency(Number(pago.monto))}
+        </span>
+      ),
+    },
+    {
+      key: 'tipo',
+      header: 'Tipo',
+      width: '120px',
+      mobileLabel: 'Tipo',
+      render: (pago) => (
+        <StatusBadge tone={pago.tipoPago === 'LIQUIDACION' ? 'info' : 'warning'}>
+          {pago.tipoPago === 'LIQUIDACION' ? 'Liquidación' : 'Manual'}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'observacion',
+      header: 'Observación',
+      mobileLabel: 'Observación',
+      render: (pago) => (
+        <span
+          style={{
+            color: pago.observacion ? 'var(--text-primary)' : 'var(--text-dim)',
+            fontStyle: pago.observacion ? 'normal' : 'italic',
+          }}
+        >
+          {pago.observacion || '—'}
+        </span>
+      ),
+    },
+  ];
+
   if (authLoading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', fontFamily: "'DM Sans', sans-serif", color: 'var(--text-secondary)' }}>
@@ -375,134 +476,57 @@ const PrestamosPage: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Table */}
-      {loading ? (
-        <TableSkeleton
-          columns={['Deudor', 'Monto', 'Saldo pendiente', 'Estado', 'Motivo', 'Fecha', 'Acciones']}
-          rows={5}
-        />
-      ) : (
-        <div className={styles.tableWrapper}>
-          <table className={styles.table}>
-            <thead className={styles.tableHead}>
-              <tr>
-                <th>Deudor</th>
-                <th>Monto</th>
-                <th>Saldo pendiente</th>
-                <th>Estado</th>
-                <th>Motivo</th>
-                <th>Fecha</th>
-                <th style={{ textAlign: 'right' }}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {prestamos.length === 0 ? (
-                <tr>
-                  <td colSpan={7}>
-                    <div className={styles.emptyState}>
-                      <div className={styles.emptyIcon}>💰</div>
-                      <h3 className={styles.emptyTitle}>Sin préstamos</h3>
-                      <p className={styles.emptySubtitle}>
-                        No hay préstamos registrados. Crea uno nuevo para comenzar.
-                      </p>
-                      <button
-                        style={primaryBtnStyle}
-                        onClick={() => {
-                          resetForm();
-                          setShowCreateModal(true);
-                        }}
-                      >
-                        Crear primer préstamo
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                paginatedPrestamos.map((p) => (
-                  <tr key={p.id} className={styles.tableRow}>
-                    <td data-label="Deudor">
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem' }}>
-                        <span style={{ fontWeight: 600 }}>
-                          {p.nombreEmpleado ?? p.nombreTercero ?? '-'}
-                        </span>
-                        {p.nombreEmpleado && p.nombreTercero && (
-                          <span
-                            style={{
-                              fontSize: '0.7rem',
-                              color: 'var(--text-dim)',
-                            }}
-                          >
-                            {p.nombreTercero}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td data-label="Monto">{formatCurrency(Number(p.monto))}</td>
-                    <td data-label="Saldo pendiente">
-                      <span
-                        style={{
-                          fontWeight: 600,
-                          color:
-                            Number(p.saldoPendiente) > 0
-                              ? 'var(--accent)'
-                              : 'var(--success)',
-                        }}
-                      >
-                        {formatCurrency(Number(p.saldoPendiente))}
-                      </span>
-                    </td>
-                    <td data-label="Estado">
-                      <span className={getEstadoBadgeClass(p.estado)}>{p.estado}</span>
-                    </td>
-                    <td data-label="Motivo">
-                      <span
-                        style={{
-                          color: p.motivo ? 'var(--text-primary)' : 'var(--text-dim)',
-                          fontStyle: p.motivo ? 'normal' : 'italic',
-                        }}
-                      >
-                        {p.motivo || 'Sin motivo'}
-                      </span>
-                    </td>
-                    <td data-label="Fecha">
-                      {formatCalendarDate(p.fechaCreacion)}
-                    </td>
-                    <td style={{ textAlign: 'right' }} data-label="Acciones">
-                      <div style={{ display: 'flex', gap: '0.25rem', justifyContent: 'flex-end' }}>
-                        <button
-                          className={`${styles.actionBtn} ${styles.actionBtnPrimary}`}
-                          onClick={() => openPagosModal(p.id)}
-                          title="Ver pagos"
-                        >
-                          Pagos
-                        </button>
-                        {p.estado === 'ACTIVO' && (
-                          <button
-                            className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-                            onClick={() => handleCancelar(p.id)}
-                            title="Cancelar préstamo"
-                          >
-                            Cancelar
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
+      {/* Tabla (sistema único: DataTable) */}
+      <DataTable<Prestamo>
+        ariaLabel="Préstamos"
+        columns={prestamoColumns}
+        rows={paginatedPrestamos}
+        getRowId={(p) => p.id}
+        loading={loading}
+        empty={
+          <>
+            <span className={styles.emptyIcon} aria-hidden="true">💰</span>
+            <h3 className={styles.emptyTitle}>Sin préstamos</h3>
+            <p className={styles.emptySubtitle}>
+              No hay préstamos registrados. Creá uno nuevo para comenzar.
+            </p>
+            <button
+              type="button"
+              style={primaryBtnStyle}
+              onClick={() => {
+                resetForm();
+                setShowCreateModal(true);
+              }}
+            >
+              Crear primer préstamo
+            </button>
+          </>
+        }
+        actions={{
+          header: 'Acciones',
+          render: (p) => (
+            <>
+              <DataTableActionButton variant="primary" onClick={() => openPagosModal(p.id)}>
+                Pagos
+              </DataTableActionButton>
+              {p.estado === 'ACTIVO' && (
+                <DataTableActionButton variant="danger" onClick={() => handleCancelar(p.id)}>
+                  Cancelar
+                </DataTableActionButton>
               )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* Paginación (client-side) */}
-      <PaginationBar
-        page={page}
-        totalPages={totalPages}
-        total={prestamos.length}
-        label="préstamos"
-        onPrev={() => setPage((p) => Math.max(1, p - 1))}
-        onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
+            </>
+          ),
+        }}
+        footer={
+          <PaginationBar
+            page={page}
+            totalPages={totalPages}
+            total={prestamos.length}
+            label="préstamos"
+            onPrev={() => setPage((p) => Math.max(1, p - 1))}
+            onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
+          />
+        }
       />
 
       {/* Create Modal */}
@@ -708,52 +732,13 @@ const PrestamosPage: React.FC = () => {
 
                 {/* Historial */}
                 <h3 className={styles.sectionTitle}>Historial de pagos</h3>
-                {selectedPrestamo.pagos.length === 0 ? (
-                  <div className={styles.emptyState} style={{ padding: '2rem' }}>
-                    <div className={styles.emptyIcon}>📋</div>
-                    <p className={styles.emptySubtitle}>Sin pagos registrados</p>
-                  </div>
-                ) : (
-                  <div style={{ overflowX: 'auto' }}>
-                    <table className={styles.historyTable}>
-                      <thead>
-                        <tr>
-                          <th>Fecha</th>
-                          <th>Monto</th>
-                          <th>Tipo</th>
-                          <th>Observación</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedPrestamo.pagos.map((pago) => (
-                          <tr key={pago.id}>
-                            <td>
-                              {formatCalendarDate(pago.fechaPago)}
-                            </td>
-                            <td style={{ fontWeight: 600 }}>
-                              {formatCurrency(Number(pago.monto))}
-                            </td>
-                            <td>
-                              <span className={getTipoPagoBadgeClass(pago.tipoPago)}>
-                                {pago.tipoPago === 'LIQUIDACION' ? 'Liquidación' : 'Manual'}
-                              </span>
-                            </td>
-                            <td
-                              style={{
-                                color: pago.observacion
-                                  ? 'var(--text-primary)'
-                                  : 'var(--text-dim)',
-                                fontStyle: pago.observacion ? 'normal' : 'italic',
-                              }}
-                            >
-                              {pago.observacion || '—'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                <DataTable<PagoPrestamo>
+                  ariaLabel="Historial de pagos del préstamo"
+                  columns={pagoColumns}
+                  rows={selectedPrestamo.pagos}
+                  getRowId={(pago) => pago.id}
+                  empty={<p style={{ color: 'var(--text-secondary)' }}>Sin pagos registrados</p>}
+                />
 
                 {/* Registrar pago */}
                 {selectedPrestamo.saldoPendiente > 0 && (

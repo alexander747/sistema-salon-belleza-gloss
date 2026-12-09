@@ -1,6 +1,7 @@
 import type { MetodoPago } from '../../../../infrastructure/persistence/entities/MetodoPago';
 
 export interface RegistrarPagoInput {
+  salonId: number;
   prestamoId: number;
   monto: number;
   observacion?: string;

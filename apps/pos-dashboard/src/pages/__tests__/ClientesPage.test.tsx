@@ -168,7 +168,7 @@ describe('ClientesPage — listado y CRUD', () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle' }, WAIT));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver' }, WAIT));
 
     // Título del modal = nombre del cliente
     expect((await screen.findAllByText('Ana Gómez', {}, WAIT)).length).toBeGreaterThanOrEqual(2);
@@ -185,13 +185,13 @@ describe('ClientesPage — listado y CRUD', () => {
     renderPage();
 
     // Ana está activa → toggle ON → desactivar (soft-delete, no DELETE)
-    fireEvent.click(await screen.findByRole('button', { name: 'Desactivar cliente' }, WAIT));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desactivar' }, WAIT));
 
     await waitFor(() => {
       expect(mockPatch).toHaveBeenCalledWith('/salones/1/clientes/1/desactivar');
     }, WAIT);
     // El toggle refleja el nuevo estado (activo → inactivo)
-    expect(await screen.findByRole('button', { name: 'Activar cliente' }, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Activar' }, WAIT)).toBeInTheDocument();
     // NUNCA se llama a DELETE: no existe endpoint DELETE /clientes/:id
     expect(mockGet.mock.calls.some(([url]) => String(url).includes('/clientes'))).toBe(true);
   }, 20000);
@@ -203,12 +203,12 @@ describe('ClientesPage — listado y CRUD', () => {
     renderPage();
 
     // Ana inactiva → toggle OFF → activar
-    fireEvent.click(await screen.findByRole('button', { name: 'Activar cliente' }, WAIT));
+    fireEvent.click(await screen.findByRole('button', { name: 'Activar' }, WAIT));
 
     await waitFor(() => {
       expect(mockPatch).toHaveBeenCalledWith('/salones/1/clientes/1/activar');
     }, WAIT);
-    expect(await screen.findByRole('button', { name: 'Desactivar cliente' }, WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Desactivar' }, WAIT)).toBeInTheDocument();
   }, 20000);
 
   it('muestra la paginación y navega a la página 2', async () => {
@@ -282,13 +282,13 @@ describe('ClientesPage — listado y CRUD', () => {
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Desactivar cliente' }, WAIT));
+    fireEvent.click(await screen.findByRole('button', { name: 'Desactivar' }, WAIT));
 
     expect(await screen.findByText(/No se pudo cambiar el estado del cliente/, {}, WAIT)).toBeInTheDocument();
   }, 20000);
 });
 
-describe('ClientesPage — móvil (cards ≤600px)', () => {
+describe('ClientesPage — móvil (DataTable como cards)', () => {
   beforeEach(() => {
     mockGet.mockReset();
     mockPost.mockReset();
@@ -297,9 +297,7 @@ describe('ClientesPage — móvil (cards ≤600px)', () => {
     setMobileMedia(true);
   });
 
-  const ROW_LABELS = ['Nombre', 'Teléfono', 'Cédula', 'Email', 'Visitas', 'Creado', 'Modificado', 'Nacimiento', 'Acciones'];
-
-  it('cada celda de fila expone su data-label en orden (contrato de cards móviles)', async () => {
+  it('renderiza cards con los datos clave y sin tabla horizontal', async () => {
     defaultApiMock([
       { ...cliente, id: 1 },
       { ...cliente, id: 2, nombre: 'Luis Pérez' },
@@ -307,18 +305,22 @@ describe('ClientesPage — móvil (cards ≤600px)', () => {
 
     renderPage();
 
-    // Esperar a que la tabla renderice las filas de datos (no el skeleton)
     await screen.findByText('Ana Gómez', {}, WAIT);
-    const rows = await screen.findAllByRole('row', {}, WAIT);
-    // thead + 2 filas de datos
-    expect(rows).toHaveLength(3);
-    rows.slice(1).forEach((row) => {
-      const cells = within(row).getAllByRole('cell');
-      expect(cells).toHaveLength(ROW_LABELS.length);
-      cells.forEach((cell, i) => {
-        expect(cell).toHaveAttribute('data-label', ROW_LABELS[i]);
-      });
-    });
+    await screen.findByText('Luis Pérez', {}, WAIT);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Clientes' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    const card = screen.getByText('Ana Gómez').closest('[role="listitem"]') as HTMLElement;
+    for (const label of ['Teléfono', 'Visitas', 'Estado']) {
+      expect(within(card).getByText(label)).toBeInTheDocument();
+    }
+    for (const hidden of ['Cédula', 'Email', 'Creado', 'Modificado', 'Nacimiento']) {
+      expect(within(card).queryByText(hidden)).not.toBeInTheDocument();
+    }
+    expect(within(card).getByRole('button', { name: 'Ver' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Desactivar' })).toBeInTheDocument();
   });
 
   it('el modal de crear cliente usa las clases bottom-sheet en móvil (D10)', async () => {

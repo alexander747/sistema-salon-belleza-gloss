@@ -5,7 +5,8 @@ import type { ICajaRepository } from '../../../finanzas/domain/ports/ICajaReposi
 import type { RegistrarPagoInput } from '../dtos/RegistrarPagoDTO';
 import { MetodoPago } from '../../../../infrastructure/persistence/entities/MetodoPago';
 import { getColombiaDateString } from '../../../../shared/colombia-date';
-import { NotFoundError, UnprocessableEntityError, ValidationError } from '../../../../shared/errors';
+import { UnprocessableEntityError, ValidationError } from '../../../../shared/errors';
+import { assertSalonResource } from '../../../../shared/tenant';
 
 @injectable()
 export class RegistrarPagoUseCase {
@@ -19,10 +20,11 @@ export class RegistrarPagoUseCase {
   ) {}
 
   async execute(input: RegistrarPagoInput): Promise<Record<string, unknown>> {
-    const prestamo = await this.prestamoRepo.findById(input.prestamoId);
-    if (!prestamo) {
-      throw new NotFoundError('Préstamo no encontrado');
-    }
+    const prestamo = assertSalonResource(
+      await this.prestamoRepo.findById(input.prestamoId),
+      input.salonId,
+      'Préstamo no encontrado',
+    );
     if (prestamo.estado !== 'ACTIVO') {
       throw new UnprocessableEntityError('El préstamo no está activo');
     }

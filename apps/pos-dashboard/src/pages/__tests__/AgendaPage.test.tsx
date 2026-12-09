@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { Rol, type IUser } from '@pos-final/types';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setMobileMedia } from '../../test/setMobileMedia';
 
 const { mockGet, mockPost, mockPatch } = vi.hoisted(() => ({
   mockGet: vi.fn(),
@@ -376,6 +377,12 @@ describe('AgendaPage — quick-add cliente en el modal de nueva cita (C3)', () =
       target: { value: '3001112233' },
     });
 
+    const clientesGets = () =>
+      mockGet.mock.calls.filter(([url]) => String(url).includes('/clientes'));
+    // Snapshot BEFORE the POST: the refetch can be fast enough to land before
+    // the assertion if `antes` is measured afterwards (flaky under load).
+    const antes = clientesGets().length;
+
     fireEvent.click(screen.getByRole('button', { name: 'Crear y seleccionar' }));
 
     // El POST de creación viaja con nombre y teléfono
@@ -389,9 +396,6 @@ describe('AgendaPage — quick-add cliente en el modal de nueva cita (C3)', () =
     // REGRESIÓN C3: tras crear el cliente el padre hace REFETCH de clientes
     // (antes, refreshClientes usaba setClientes indefinido → ReferenceError y
     // el dropdown nunca se refrescaba). El refetch dispara un NUEVO GET /clientes.
-    const clientesGets = () =>
-      mockGet.mock.calls.filter(([url]) => String(url).includes('/clientes'));
-    const antes = clientesGets().length;
     await waitFor(() => {
       expect(clientesGets().length).toBeGreaterThan(antes);
     }, WAIT);
@@ -1600,4 +1604,47 @@ describe('AgendaPage — precios editables por línea (E1)', () => {
       ]);
     }, WAIT);
   }, 20000);
+});
+
+
+describe('AgendaPage — mobile day view (≤600px)', () => {
+  beforeEach(() => {
+    mockGet.mockReset();
+    mockPost.mockReset();
+    mockPatch.mockReset();
+    setMobileMedia(true);
+  });
+
+  afterEach(() => {
+    setMobileMedia(false);
+  });
+
+  it('muestra la tira de días y la lista de citas, sin el canvas de 896px', async () => {
+    defaultApiMock();
+    const { container } = renderAgenda();
+
+    const region = await screen.findByRole('region', { name: /agenda del día/i }, WAIT);
+    expect(region).toBeInTheDocument();
+    expect(await screen.findByText('Cliente Test', {}, WAIT)).toBeInTheDocument();
+    expect(within(region).getByText(/Empleada Test/)).toBeInTheDocument();
+    // El calendario absoluto (min-width 896px) no se monta en móvil.
+    expect(container.querySelector('[class*="calendarInner"]')).toBeNull();
+  });
+
+  it('muestra un empty state accionable cuando el día no tiene citas', async () => {
+    mockGet.mockImplementation((url: string) => {
+      if (url.includes('/auth/me')) return Promise.resolve({ data: duena });
+      if (url.includes('/agenda/citas')) return Promise.resolve({ data: [] });
+      if (url.includes('/clientes')) return Promise.resolve({ data: [] });
+      if (url.includes('/empleadas')) return Promise.resolve({ data: [] });
+      if (url.includes('/servicios')) return Promise.resolve({ data: [] });
+      if (url.includes('/productos')) return Promise.resolve({ data: [] });
+      return Promise.resolve({ data: {} });
+    });
+
+    renderAgenda();
+
+    expect(await screen.findByText(/no hay citas agendadas/i, {}, WAIT)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /agendar una cita/i })).toBeInTheDocument();
+  });
 });

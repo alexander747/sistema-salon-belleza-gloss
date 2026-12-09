@@ -25,3 +25,13 @@ export const createUsuarioSchema = z.object({
   bonoHorario: z.number().min(0).default(0),
   activo: z.boolean().default(true),
 });
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'La contraseña actual es requerida'),
+  newPassword: z
+    .string()
+    .min(10, 'La nueva contraseña debe tener al menos 10 caracteres')
+    .max(128, 'La nueva contraseña es demasiado larga'),
+});
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

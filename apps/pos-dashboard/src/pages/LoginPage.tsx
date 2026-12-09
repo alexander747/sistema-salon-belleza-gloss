@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Box, Paper, Typography, TextField, Button } from '@mui/material';
+import { Box, Paper, Typography, TextField, Button, InputAdornment, IconButton } from '@mui/material';
+import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useTheme } from '@mui/material/styles';
 import api from '../services/api.js';
 import { defaultPageForRol } from '../utils/roles.js';
@@ -9,8 +10,9 @@ import { defaultPageForRol } from '../utils/roles.js';
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const theme = useTheme();
-  const [email, setEmail] = useState('duena@test.com');
-  const [password, setPassword] = useState('duena123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -20,15 +22,23 @@ const LoginPage: React.FC = () => {
     setLoading(true);
 
     try {
-      const { data } = await api.post('/auth/login', { email, password });
+      const { data } = await api.post('/auth/login', { email, password }, { skipToast: true });
       localStorage.setItem('accessToken', data.accessToken);
       localStorage.setItem('refreshToken', data.refreshToken);
       navigate(defaultPageForRol(data.user.rol));
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'response' in err) {
-        const axiosErr = err as { response?: { data?: { error?: { message?: string; details?: Record<string, string[]> } } } };
-        const errorData = axiosErr.response?.data?.error;
-        const msg = errorData?.message ?? 'Error al iniciar sesión';
+        const axiosErr = err as {
+          response?: {
+            data?: {
+              message?: string;
+              error?: { message?: string; details?: Record<string, string[]> };
+            };
+          };
+        };
+        const envelope = axiosErr.response?.data;
+        const errorData = envelope?.error;
+        const msg = envelope?.message ?? errorData?.message ?? 'Error al iniciar sesión';
         // Use field-specific validation detail only when it adds value over the generic message
         const firstDetail = errorData?.details
           ? Object.values(errorData.details).flat()[0]
@@ -168,6 +178,9 @@ const LoginPage: React.FC = () => {
                   fullWidth
                   variant="outlined"
                   size="medium"
+                  name="email"
+                  autoComplete="email"
+                  autoFocus
                 />
               </motion.div>
               <motion.div
@@ -178,7 +191,7 @@ const LoginPage: React.FC = () => {
               >
                 <TextField
                   label="Contraseña"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
@@ -186,6 +199,24 @@ const LoginPage: React.FC = () => {
                   fullWidth
                   variant="outlined"
                   size="medium"
+                  name="password"
+                  autoComplete="current-password"
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            edge="end"
+                            size="small"
+                          >
+                            {showPassword ? <VisibilityOff /> : <Visibility />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
                 />
               </motion.div>
               {error && (

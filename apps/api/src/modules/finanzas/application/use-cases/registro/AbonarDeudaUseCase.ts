@@ -8,6 +8,7 @@ import type { IPagoTransaccionRepository } from '../../../domain/ports/IPagoTran
 import type { IClienteRepository } from '../../../../personas/domain/ports/IClienteRepository';
 import type { ICajaRepository } from '../../../domain/ports/ICajaRepository';
 import { verificarCajaAbierta } from '../../services/verificarCajaAbierta';
+import { mensajePagosExcedenVenta, pagosExcedenVenta, sumarPagos } from './pagosGuard';
 import {
   ValidationError,
   RegistroNoEncontradoError,
@@ -80,6 +81,23 @@ export class AbonarDeudaUseCase {
       const montoPendiente = Number(registro.montoPendiente ?? 0);
       if (input.monto > montoPendiente) {
         throw new MontoExcedePendienteError('El abono supera la deuda pendiente del registro');
+      }
+
+      // ── 3-bis. Σ pagos + abono ≤ valorFinal (anti-forgery, 400) ──
+      // `montoPendiente` is a mutable counter: if it drifts (a stale row, a ghost
+      // payment persisted by an older build), the 409 above would let the debt
+      // collect MORE than the sale is worth. The accumulated payments persisted
+      // for this registro are the source of truth (`findById` loads `pagos`).
+      // Legacy rows without `valorFinal` (default 0) cannot be validated → skip.
+      const valorFinalRegistro = Number(registro.valorFinal ?? 0);
+      if (Number.isFinite(valorFinalRegistro) && valorFinalRegistro > 0) {
+        const totalPagado = sumarPagos(registro.pagos);
+        const totalConAbono = Number((totalPagado + Number(input.monto)).toFixed(2));
+        if (pagosExcedenVenta(totalConAbono, valorFinalRegistro)) {
+          throw new ValidationError(
+            mensajePagosExcedenVenta(totalConAbono, valorFinalRegistro),
+          );
+        }
       }
 
       // ── 4. Pago en la caja de HOY + decrementos en la misma transacción ──

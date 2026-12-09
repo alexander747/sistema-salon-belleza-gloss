@@ -1,8 +1,10 @@
 import { injectable, inject } from 'tsyringe';
 import type { IPrestamoRepository } from '../../domain/ports/IPrestamoRepository';
-import { NotFoundError, UnprocessableEntityError } from '../../../../shared/errors';
+import { UnprocessableEntityError } from '../../../../shared/errors';
+import { assertSalonResource } from '../../../../shared/tenant';
 
 export interface EditarPrestamoInput {
+  salonId: number;
   prestamoId: number;
   motivo?: string;
   monto?: number;
@@ -16,10 +18,11 @@ export class EditarPrestamoUseCase {
   ) {}
 
   async execute(input: EditarPrestamoInput): Promise<Record<string, unknown>> {
-    const prestamo = await this.prestamoRepo.findById(input.prestamoId);
-    if (!prestamo) {
-      throw new NotFoundError('Préstamo no encontrado');
-    }
+    const prestamo = assertSalonResource(
+      await this.prestamoRepo.findById(input.prestamoId),
+      input.salonId,
+      'Préstamo no encontrado',
+    );
     if (prestamo.estado !== 'ACTIVO') {
       throw new UnprocessableEntityError('Solo se pueden editar préstamos activos');
     }

@@ -39,8 +39,19 @@ const CreateSalonPage: React.FC = () => {
       navigate('/salones');
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'response' in err) {
-        const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
-        setError(axiosErr.response?.data?.error?.message ?? 'Error al crear salón');
+        const axiosErr = err as {
+          response?: {
+            data?: { error?: { message?: string; details?: Record<string, string[]> } };
+          };
+        };
+        const apiError = axiosErr.response?.data?.error;
+        // Zod details carry the actionable message (e.g. "La contraseña debe
+        // tener al menos 10 caracteres"); the top-level message is generic.
+        const firstDetail = apiError?.details
+          ? Object.values(apiError.details).flat()[0]
+          : undefined;
+        const isGeneric = apiError?.message === 'Datos inválidos';
+        setError((isGeneric && firstDetail) || apiError?.message || 'Error al crear salón');
       } else {
         setError('Error de conexión');
       }
@@ -52,6 +63,7 @@ const CreateSalonPage: React.FC = () => {
   const handleLogout = () => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
+    localStorage.removeItem('xSalonId');
     navigate('/login');
   };
 
@@ -200,6 +212,7 @@ const CreateSalonPage: React.FC = () => {
                           value={dueñaNombre}
                           onChange={(e) => setDueñaNombre(e.target.value)}
                           placeholder="Ej: María García"
+                          required
                         />
                       </motion.div>
                       <motion.div
@@ -213,6 +226,7 @@ const CreateSalonPage: React.FC = () => {
                           value={dueñaEmail}
                           onChange={(e) => setDueñaEmail(e.target.value)}
                           placeholder="duena@salon.com"
+                          required
                         />
                       </motion.div>
                     </div>
@@ -228,7 +242,9 @@ const CreateSalonPage: React.FC = () => {
                         type="password"
                         value={dueñaPassword}
                         onChange={(e) => setDueñaPassword(e.target.value)}
-                        placeholder="••••••••"
+                        placeholder="Mínimo 10 caracteres"
+                        minLength={10}
+                        required
                       />
                     </motion.div>
                   </div>

@@ -157,3 +157,12 @@ export class MontoExcedePendienteError extends AppError {
     super(message, 409, 'MONTO_EXCEDE_PENDIENTE', details);
   }
 }
+
+/**
+ * 429 — Too many requests (login brute-force / abuse).
+ */
+export class TooManyRequestsError extends AppError {
+  constructor(message = 'Demasiados intentos. Probá de nuevo más tarde.', details?: unknown) {
+    super(message, 429, 'RATE_LIMITED', details);
+  }
+}

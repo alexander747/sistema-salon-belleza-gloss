@@ -9,6 +9,8 @@ import EditSalonPage from './pages/EditSalonPage.js';
 import SalonDetailPage from './pages/SalonDetailPage.js';
 import PlanesPage from './pages/PlanesPage.js';
 import ProtectedRoute from './components/ProtectedRoute.js';
+import Toaster from './components/Toaster.js';
+import GlobalLoadingBar from './components/GlobalLoadingBar.js';
 
 const AnimatedRoutes: React.FC = () => {
   const location = useLocation();
@@ -40,9 +42,13 @@ const AnimatedRoutes: React.FC = () => {
 
 const App: React.FC = () => {
   return (
-    <BrowserRouter>
-      <AnimatedRoutes />
-    </BrowserRouter>
+    <>
+      <GlobalLoadingBar />
+      <Toaster />
+      <BrowserRouter>
+        <AnimatedRoutes />
+      </BrowserRouter>
+    </>
   );
 };
 

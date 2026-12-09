@@ -16,7 +16,52 @@ on:
   workflow_dispatch: # permitir deploy manual desde GitHub
 
 jobs:
+  # Same gate as CI: never deploy a commit whose tests/build fail.
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared packages
+        run: |
+          (cd packages/types && npx tsc)
+          (cd packages/validation && npx tsc)
+
+      - name: UI package typecheck
+        working-directory: packages/ui
+        run: npx tsc --noEmit
+
+      - name: API typecheck + tests
+        working-directory: apps/api
+        run: |
+          npx tsc --noEmit
+          npx vitest run
+          npx tsc -p tsconfig.build.json
+
+      - name: Dashboard typecheck + tests
+        working-directory: apps/pos-dashboard
+        run: |
+          npx tsc --noEmit
+          npx vitest run
+          npx vite build
+
+      - name: Superadmin typecheck
+        working-directory: apps/superadmin
+        run: npx tsc --noEmit
+
   deploy:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

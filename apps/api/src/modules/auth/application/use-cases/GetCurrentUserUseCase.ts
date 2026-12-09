@@ -7,9 +7,12 @@ export interface CurrentUserOutput extends UserProfile {
   salon?: {
     id: number;
     nombre: string;
+    numeroWhatsApp: string;
+    horasCancelacion: number;
     logoUrl: string | null;
     colorPrimario: string | null;
     colorSecundario: string | null;
+    colorDominante: string | null;
     tema: string | null;
   } | null;
 }
@@ -31,9 +34,12 @@ export class GetCurrentUserUseCase {
       salonData = {
         id: user.salon.id,
         nombre: user.salon.nombre,
+        numeroWhatsApp: user.salon.numeroWhatsApp,
+        horasCancelacion: user.salon.horasCancelacion ?? 24,
         logoUrl: user.salon.logoUrl ?? null,
         colorPrimario: user.salon.colorPrimario ?? null,
         colorSecundario: user.salon.colorSecundario ?? null,
+        colorDominante: user.salon.colorDominante ?? null,
         tema: user.salon.tema ?? null,
       };
     }

@@ -13,6 +13,8 @@ import { PRIVILEGED_ROLES_LIST } from '../../../../presentation/middleware/privi
 import { Rol } from '@pos-final/types';
 import {
   createRegistroSchema,
+  createGastoSchema,
+  createDevolucionSchema,
   abrirCajaSchema,
   cerrarCajaSchema,
   abonarDeudaSchema,
@@ -58,6 +60,7 @@ router.get('/gastos', requireRole(...PRIVILEGED_ROLES_LIST), gastoController.lis
 router.post(
   '/gastos',
   requireRole(Rol.SUPERADMIN, Rol.DUEÑA, Rol.ADMINISTRADOR),
+  validate(createGastoSchema),
   gastoController.create,
 );
 router.delete(
@@ -72,6 +75,7 @@ router.get('/devoluciones', requireRole(...PRIVILEGED_ROLES_LIST), devolucionCon
 router.post(
   '/devoluciones',
   requireRole(Rol.SUPERADMIN, Rol.DUEÑA, Rol.ADMINISTRADOR, Rol.RECEPCIONISTA),
+  validate(createDevolucionSchema),
   devolucionController.create,
 );
 

@@ -9,6 +9,8 @@ import { JwtTokenService } from '../modules/auth/infrastructure/services/JwtToke
 import { LoginUseCase } from '../modules/auth/application/use-cases/LoginUseCase';
 import { RefreshTokenUseCase } from '../modules/auth/application/use-cases/RefreshTokenUseCase';
 import { GetCurrentUserUseCase } from '../modules/auth/application/use-cases/GetCurrentUserUseCase';
+import { LogoutUseCase } from '../modules/auth/application/use-cases/LogoutUseCase';
+import { ChangePasswordUseCase } from '../modules/auth/application/use-cases/ChangePasswordUseCase';
 import { AuthController } from '../modules/auth/presentation/controllers/AuthController';
 
 // Salon Module
@@ -16,8 +18,12 @@ import { TypeORMSalonRepository } from '../modules/salon/infrastructure/reposito
 import { CreateSalonUseCase } from '../modules/salon/application/use-cases/CreateSalonUseCase';
 import { ListSalonesUseCase } from '../modules/salon/application/use-cases/ListSalonesUseCase';
 import { GetSalonByApiKeyUseCase } from '../modules/salon/application/use-cases/GetSalonByApiKeyUseCase';
+import { GetSalonByIdUseCase } from '../modules/salon/application/use-cases/GetSalonByIdUseCase';
+import { UpdateSalonUseCase } from '../modules/salon/application/use-cases/UpdateSalonUseCase';
+import { DeleteSalonUseCase } from '../modules/salon/application/use-cases/DeleteSalonUseCase';
 import { SalonSuperadminController } from '../modules/salon/presentation/controllers/SalonSuperadminController';
 import { SalonN8nController } from '../modules/salon/presentation/controllers/SalonN8nController';
+import { SalonSettingsController } from '../modules/salon/presentation/controllers/SalonSettingsController';
 
 // Catalogo Module — Repositories
 import { TypeORMCategoriaServicioRepository } from '../modules/catalogo/infrastructure/persistence/TypeORMCategoriaServicioRepository';
@@ -118,6 +124,8 @@ container.register('ITokenService', { useClass: JwtTokenService });
 container.register(LoginUseCase, { useClass: LoginUseCase });
 container.register(RefreshTokenUseCase, { useClass: RefreshTokenUseCase });
 container.register(GetCurrentUserUseCase, { useClass: GetCurrentUserUseCase });
+container.register(LogoutUseCase, { useClass: LogoutUseCase });
+container.register(ChangePasswordUseCase, { useClass: ChangePasswordUseCase });
 container.register(AuthController, { useClass: AuthController });
 
 // ---- Salon Module ----
@@ -125,8 +133,12 @@ container.register('ISalonRepository', { useClass: TypeORMSalonRepository });
 container.register(CreateSalonUseCase, { useClass: CreateSalonUseCase });
 container.register(ListSalonesUseCase, { useClass: ListSalonesUseCase });
 container.register(GetSalonByApiKeyUseCase, { useClass: GetSalonByApiKeyUseCase });
+container.register(GetSalonByIdUseCase, { useClass: GetSalonByIdUseCase });
+container.register(UpdateSalonUseCase, { useClass: UpdateSalonUseCase });
+container.register(DeleteSalonUseCase, { useClass: DeleteSalonUseCase });
 container.register(SalonSuperadminController, { useClass: SalonSuperadminController });
 container.register(SalonN8nController, { useClass: SalonN8nController });
+container.register(SalonSettingsController, { useClass: SalonSettingsController });
 
 // ---- Catalogo Module — Repositories ----
 container.register('ICategoriaServicioRepository', { useClass: TypeORMCategoriaServicioRepository });

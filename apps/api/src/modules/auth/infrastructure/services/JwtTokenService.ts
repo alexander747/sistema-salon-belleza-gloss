@@ -39,12 +39,15 @@ export class JwtTokenService implements ITokenService {
     );
   }
 
-  async generateRefreshToken(userId: number): Promise<string> {
-    const family = crypto.randomUUID();
+  async generateRefreshToken(userId: number, family?: string): Promise<string> {
+    // Login starts a new family; refresh MUST keep the same one, otherwise the
+    // old token is instantly considered a different family (false reuse) and
+    // every rotation looks like a stolen token.
+    const tokenFamily = family ?? crypto.randomUUID();
     const userRepo = AppDataSource.getRepository(UsuarioEntity);
 
     // Create JWT refresh token containing userId + family
-    const token = jwt.sign({ sub: userId, family }, this.refreshSecret, {
+    const token = jwt.sign({ sub: userId, family: tokenFamily }, this.refreshSecret, {
       expiresIn: this.refreshExpires,
     } as SignOptions);
 
@@ -52,7 +55,7 @@ export class JwtTokenService implements ITokenService {
     const hashedToken = await bcrypt.hash(token, 10);
     await userRepo.update(userId, {
       refreshToken: hashedToken,
-      refreshTokenFamily: family,
+      refreshTokenFamily: tokenFamily,
     });
 
     return token;

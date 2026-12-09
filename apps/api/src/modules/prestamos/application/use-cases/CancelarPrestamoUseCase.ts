@@ -1,7 +1,8 @@
 import { injectable, inject } from 'tsyringe';
 import type { IPrestamoRepository } from '../../domain/ports/IPrestamoRepository';
 import type { IGastoRepository } from '../../../finanzas/domain/ports/IGastoRepository';
-import { NotFoundError, UnprocessableEntityError } from '../../../../shared/errors';
+import { UnprocessableEntityError } from '../../../../shared/errors';
+import { assertSalonResource } from '../../../../shared/tenant';
 
 @injectable()
 export class CancelarPrestamoUseCase {
@@ -12,11 +13,12 @@ export class CancelarPrestamoUseCase {
     private readonly gastoRepo: IGastoRepository,
   ) {}
 
-  async execute(prestamoId: number): Promise<{ id: number; estado: string }> {
-    const prestamo = await this.prestamoRepo.findById(prestamoId);
-    if (!prestamo) {
-      throw new NotFoundError('Préstamo no encontrado');
-    }
+  async execute(salonId: number, prestamoId: number): Promise<{ id: number; estado: string }> {
+    const prestamo = assertSalonResource(
+      await this.prestamoRepo.findById(prestamoId),
+      salonId,
+      'Préstamo no encontrado',
+    );
     if (prestamo.estado !== 'ACTIVO') {
       throw new UnprocessableEntityError('Solo se pueden cancelar préstamos activos');
     }

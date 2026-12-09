@@ -22,6 +22,11 @@ import type { RegistroServicioDTO } from '../../dtos/RegistroServicioDTO';
 import { registroServicioToDTO } from '../../dtos/RegistroServicioDTO';
 import { getColombiaDateString } from '../../../../../shared/colombia-date';
 import {
+  mensajePagosExcedenVenta,
+  pagosExcedenVenta,
+  sumarPagos,
+} from './pagosGuard';
+import {
   NotFoundError,
   UnprocessableEntityError,
   ValidationError,
@@ -287,7 +292,28 @@ export class CreateRegistroUseCase {
       totalCostoBaseInsumos,
     );
 
-    const totalPagado = (input.pagos ?? []).reduce((sum, p) => sum + p.monto, 0);
+    // ── 4c. Payment guard (anti-forgery) ─────────────────────
+    // A sale can never collect MORE than its own `valorFinal`: the excess is
+    // persisted as real money (`pagos_transaccion`) and inflates the caja arqueo
+    // and "Cobros del período" / P&L ("Cobrado"), while `calcularMontoPendiente`
+    // clamps the debt to 0 and hides the overcharge. Runs after `valorFinal` is
+    // final (client override included) and before any write, so a rejection
+    // persists nothing.
+    // NOTE: a `monto` of 0 is how the POS encodes "nothing charged" (full fiado),
+    // so only negative/non-finite amounts are rejected here (the HTTP schema
+    // already bounds them at >= 0).
+    const pagos = input.pagos ?? [];
+    for (const pago of pagos) {
+      const montoPago = Number(pago.monto);
+      if (!Number.isFinite(montoPago) || montoPago < 0) {
+        throw new ValidationError('El monto de cada pago debe ser mayor o igual a 0');
+      }
+    }
+    const totalPagado = sumarPagos(pagos);
+    if (pagosExcedenVenta(totalPagado, valorFinal)) {
+      throw new ValidationError(mensajePagosExcedenVenta(totalPagado, valorFinal));
+    }
+
     // montoPendiente se computa sobre el valor REAL cobrado (valorFinal, ya
     // ajustado por descuento), excluyendo la propina — misma semántica que la
     // comisión. Con el bruto pre-descuento el cliente que paga el total

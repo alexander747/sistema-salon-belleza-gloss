@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Skeleton, Button } from '@pos-final/ui';
+import { useMediaQuery } from '@mui/material';
 import { Rol, type IUser } from '@pos-final/types';
 import api from '../services/api.js';
 import SalonSwitcher from '../components/SalonSwitcher.js';
@@ -300,6 +301,17 @@ const AgendaPage: React.FC = () => {
   const weekDays = useMemo(() => getWeekDays(weekStart), [weekStart]);
 
   const todayStr = useMemo(() => toISODate(new Date()), []);
+  const isMobileAgenda = useMediaQuery('(max-width: 600px)');
+  const [mobileDate, setMobileDate] = useState<string>(() => toISODate(new Date()));
+
+  // Keep the mobile day selection inside the visible week. When the user
+  // navigates weeks, land on today if it is in that week, otherwise Monday.
+  useEffect(() => {
+    const dates = weekDays.map(toISODate);
+    if (!dates.includes(mobileDate)) {
+      setMobileDate(dates.includes(todayStr) ? todayStr : dates[0]);
+    }
+  }, [weekDays, mobileDate, todayStr]);
 
   const filteredCitas = useMemo(() => {
     if (!filterEmpleadaId) return citas;
@@ -508,16 +520,19 @@ const AgendaPage: React.FC = () => {
       return d;
     });
 
-  const goToday = () => setWeekStart(getMonday(new Date()));
+  const goToday = () => {
+    setWeekStart(getMonday(new Date()));
+    setMobileDate(toISODate(new Date()));
+  };
 
   /* ── Clear create form ── */
-  const resetCreateForm = () => {
+  const resetCreateForm = (fecha?: string) => {
     setCreateForm({
       clienteId: 0,
       serviciosIds: [],
       servicioCantidades: {},
       empleadaId: 0,
-      fecha: toISODate(new Date()),
+      fecha: fecha ?? toISODate(new Date()),
       horaInicio: '',
       notas: '',
     });
@@ -995,8 +1010,26 @@ const AgendaPage: React.FC = () => {
                   Reintentar
                 </Button>
               </div>
+            ) : isMobileAgenda ? (
+              /* ── Mobile day view: no 896px horizontal canvas ── */
+              <MobileDayAgenda
+                daysWithCitas={daysWithCitas}
+                selectedDate={mobileDate}
+                todayStr={todayStr}
+                onSelectDate={setMobileDate}
+                onSelectCita={(c) => {
+                  setSelectedCita(c);
+                  setShowCancelForm(false);
+                  setCancelMotivo('');
+                  setDetailError(null);
+                }}
+                onNewCita={(fecha) => {
+                  resetCreateForm(fecha);
+                  setShowCreate(true);
+                }}
+              />
             ) : (
-              /* ── Calendar grid ── */
+              /* ── Calendar grid (desktop/tablet) ── */
               <RenderCalendar
                 daysWithCitas={daysWithCitas}
                 todayStr={todayStr}
@@ -1100,6 +1133,143 @@ const AgendaPage: React.FC = () => {
 /* ================================================================ */
 /*  SUB-COMPONENT: Calendar Grid                                      */
 /* ================================================================ */
+/* ================================================================ */
+/*  SUB-COMPONENT: Mobile day agenda                                  */
+/* ================================================================ */
+
+const DAY_LONG = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+interface MobileDayAgendaProps {
+  daysWithCitas: Array<{ date: Date; citas: Cita[] }>;
+  selectedDate: string;
+  todayStr: string;
+  onSelectDate: (date: string) => void;
+  onSelectCita: (cita: Cita) => void;
+  onNewCita: (fecha: string) => void;
+}
+
+/**
+ * Phone-first agenda: a day strip + a vertical list of appointments.
+ *
+ * The desktop week grid is a positioned canvas with a 896px min-width; on a
+ * phone it becomes a horizontal-scroll maze. This view uses the same data
+ * (already fetched for the whole week) and the same detail modal, so there is
+ * no extra network cost.
+ */
+const MobileDayAgenda: React.FC<MobileDayAgendaProps> = ({
+  daysWithCitas,
+  selectedDate,
+  todayStr,
+  onSelectDate,
+  onSelectCita,
+  onNewCita,
+}) => {
+  const selected = daysWithCitas.find(({ date }) => toISODate(date) === selectedDate);
+  const selectedDay = selected?.date ?? daysWithCitas[0]?.date ?? new Date();
+  const citas = [...(selected?.citas ?? [])].sort((a, b) =>
+    a.horaInicio.localeCompare(b.horaInicio),
+  );
+
+  return (
+    <section className={styles.mobileAgenda} aria-label="Agenda del día">
+      <div className={styles.mobileDayStrip} role="group" aria-label="Elegir día">
+        {daysWithCitas.map(({ date, citas: dayCitas }) => {
+          const iso = toISODate(date);
+          const isSelected = iso === selectedDate;
+          const isToday = iso === todayStr;
+          return (
+            <button
+              key={iso}
+              type="button"
+              aria-pressed={isSelected}
+              aria-label={`${DAY_LONG[date.getDay()]} ${date.getDate()}`}
+              onClick={() => onSelectDate(iso)}
+              className={`${styles.mobileDayBtn} ${isSelected ? styles.mobileDayBtnActive : ''} ${
+                isToday ? styles.mobileDayBtnToday : ''
+              }`}
+            >
+              <span className={styles.mobileDayName}>{DAY_LABELS[date.getDay()]}</span>
+              <span className={styles.mobileDayNumber}>{date.getDate()}</span>
+              <span className={styles.mobileDayCount} aria-hidden={dayCitas.length === 0}>
+                {dayCitas.length > 0 ? dayCitas.length : ''}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className={styles.mobileDayHeader}>
+        <div>
+          <h3 className={styles.mobileDayTitle}>
+            {DAY_LONG[selectedDay.getDay()]} {selectedDay.getDate()} de{' '}
+            {MONTH_LABELS[selectedDay.getMonth()].toLowerCase()}
+          </h3>
+          <p className={styles.mobileDaySubtitle}>
+            {citas.length === 0
+              ? 'Sin citas'
+              : `${citas.length} ${citas.length === 1 ? 'cita' : 'citas'}`}
+          </p>
+        </div>
+        <button
+          type="button"
+          className={styles.mobilePrimaryBtn}
+          onClick={() => onNewCita(selectedDate)}
+        >
+          + Cita
+        </button>
+      </div>
+
+      {citas.length === 0 ? (
+        <div className={styles.mobileEmpty}>
+          <p>No hay citas agendadas para este día.</p>
+          <button
+            type="button"
+            className={styles.mobilePrimaryBtn}
+            onClick={() => onNewCita(selectedDate)}
+          >
+            Agendar una cita
+          </button>
+        </div>
+      ) : (
+        <ul className={styles.mobileCitaList}>
+          {citas.map((cita) => {
+            const cfg = STATUS_CFG[cita.estado] ?? STATUS_CFG.PENDIENTE;
+            const servicios = cita.servicios.map((s) => s.nombre).join(' · ');
+            return (
+              <li key={cita.id}>
+                <button
+                  type="button"
+                  className={`${styles.mobileCitaCard} ${
+                    cita.estado === 'CANCELADA' ? styles.cardCancel : ''
+                  }`}
+                  style={{ borderLeftColor: cfg.border }}
+                  onClick={() => onSelectCita(cita)}
+                  aria-label={`${formatTimeAMPM(cita.horaInicio)} ${cita.cliente.nombre} ${servicios}`}
+                >
+                  <span className={styles.mobileCitaTime}>{formatTimeAMPM(cita.horaInicio)}</span>
+                  <span className={styles.mobileCitaBody}>
+                    <span className={styles.mobileCitaTitle}>{cita.cliente.nombre}</span>
+                    <span className={styles.mobileCitaServices}>{servicios}</span>
+                    <span className={styles.mobileCitaMeta}>
+                      {cita.empleada.nombre} · {cita.duracionTotal} min
+                    </span>
+                  </span>
+                  <span
+                    className={styles.mobileCitaStatus}
+                    style={{ color: cfg.text, background: cfg.bg }}
+                  >
+                    {cfg.label}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+};
+
 
 interface RenderCalendarProps {
   daysWithCitas: Array<{ date: Date; citas: Cita[] }>;

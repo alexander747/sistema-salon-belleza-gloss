@@ -51,7 +51,7 @@ export class PrestamoController {
 
   get = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await this.obtenerUseCase.execute(Number(req.params.id));
+      const result = await this.obtenerUseCase.execute(req.salonId!, Number(req.params.id));
       res.json(result);
     } catch (error) {
       next(error);
@@ -61,6 +61,7 @@ export class PrestamoController {
   update = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const result = await this.editarUseCase.execute({
+        salonId: req.salonId!,
         prestamoId: Number(req.params.id),
         motivo: req.body.motivo,
         monto: req.body.monto ? Number(req.body.monto) : undefined,
@@ -74,6 +75,7 @@ export class PrestamoController {
   registrarPago = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const result = await this.registrarPagoUseCase.execute({
+        salonId: req.salonId!,
         prestamoId: Number(req.params.id),
         monto: Number(req.body.monto),
         observacion: req.body.observacion,
@@ -89,7 +91,7 @@ export class PrestamoController {
 
   cancelar = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await this.cancelarUseCase.execute(Number(req.params.id));
+      const result = await this.cancelarUseCase.execute(req.salonId!, Number(req.params.id));
       res.json(result);
     } catch (error) {
       next(error);

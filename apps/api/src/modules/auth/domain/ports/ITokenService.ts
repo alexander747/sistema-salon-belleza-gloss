@@ -15,7 +15,7 @@ export interface RefreshTokenResult {
 
 export interface ITokenService {
   generateAccessToken(payload: TokenPayload): string;
-  generateRefreshToken(userId: number): Promise<string>;
+  generateRefreshToken(userId: number, family?: string): Promise<string>;
   verifyAccessToken(token: string): TokenPayload;
   verifyRefreshToken(token: string): Promise<RefreshTokenResult>;
   invalidateTokenFamily(userId: number): Promise<void>;

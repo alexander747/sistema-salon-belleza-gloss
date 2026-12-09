@@ -111,6 +111,64 @@ describe('LoginUseCase', () => {
     ).rejects.toThrow(UnauthorizedError);
   });
 
+  it('logs in an owner when the salon is active', async () => {
+    const mocks = createMocks();
+    mocks.usuarioRepo.findByEmail = vi.fn().mockResolvedValue(
+      makeMockUser({ rol: Rol.DUEÑA, salonId: 1 }),
+    );
+    mocks.bcryptService.comparePassword = vi.fn().mockResolvedValue(true);
+    (mocks.salonRepo.findById as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 1,
+      estado: 'ACTIVO',
+      activo: true,
+    });
+
+    const useCase = new LoginUseCase(mocks.usuarioRepo, mocks.tokenService, mocks.bcryptService, mocks.salonRepo);
+    const result = await useCase.execute({ email: 'duena@salon.com', password: 'password123' });
+
+    expect(result.accessToken).toBe('access_token');
+    expect(mocks.salonRepo.findById).toHaveBeenCalledWith(1);
+  });
+
+  it('rejects login when the salon is suspended', async () => {
+    const mocks = createMocks();
+    mocks.usuarioRepo.findByEmail = vi.fn().mockResolvedValue(
+      makeMockUser({ rol: Rol.DUEÑA, salonId: 1 }),
+    );
+    mocks.bcryptService.comparePassword = vi.fn().mockResolvedValue(true);
+    (mocks.salonRepo.findById as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 1,
+      estado: 'SUSPENDIDO',
+      activo: true,
+    });
+
+    const useCase = new LoginUseCase(mocks.usuarioRepo, mocks.tokenService, mocks.bcryptService, mocks.salonRepo);
+
+    await expect(
+      useCase.execute({ email: 'duena@salon.com', password: 'password123' }),
+    ).rejects.toMatchObject({ details: { code: 'SALON_SUSPENDED' } });
+    expect(mocks.tokenService.generateAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('rejects login when the salon is inactive', async () => {
+    const mocks = createMocks();
+    mocks.usuarioRepo.findByEmail = vi.fn().mockResolvedValue(
+      makeMockUser({ rol: Rol.DUEÑA, salonId: 1 }),
+    );
+    mocks.bcryptService.comparePassword = vi.fn().mockResolvedValue(true);
+    (mocks.salonRepo.findById as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 1,
+      estado: 'ACTIVO',
+      activo: false,
+    });
+
+    const useCase = new LoginUseCase(mocks.usuarioRepo, mocks.tokenService, mocks.bcryptService, mocks.salonRepo);
+
+    await expect(
+      useCase.execute({ email: 'duena@salon.com', password: 'password123' }),
+    ).rejects.toMatchObject({ details: { code: 'SALON_SUSPENDED' } });
+  });
+
   it('should throw UnauthorizedError when user has no passwordHash', async () => {
     const mocks = createMocks();
     const user = makeMockUser({ passwordHash: null });

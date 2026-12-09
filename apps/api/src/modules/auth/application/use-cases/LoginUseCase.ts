@@ -7,6 +7,7 @@ import type { IBcryptService } from '../../infrastructure/services/BcryptService
 import type { ISalonRepository } from '../../../salon/domain/ports/ISalonRepository';
 import type { LoginInput } from '../dto/LoginInput';
 import type { AuthOutput } from '../dto/AuthOutput';
+import { assertSalonOperational } from '../../../../shared/tenant';
 
 @injectable()
 export class LoginUseCase {
@@ -45,6 +46,12 @@ export class LoginUseCase {
       if (salones.length > 0) {
         salonId = salones[0].id;
       }
+    }
+
+    // A suspended salon cannot log in (the existing access token expires in 15m).
+    // SUPERADMIN is cross-tenant and must keep access for support.
+    if (user.rol !== Rol.SUPERADMIN) {
+      assertSalonOperational(await this.salonRepo.findById(salonId));
     }
 
     const accessToken = this.tokenService.generateAccessToken({

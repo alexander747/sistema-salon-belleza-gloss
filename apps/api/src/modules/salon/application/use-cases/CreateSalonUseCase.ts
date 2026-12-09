@@ -33,6 +33,15 @@ export class CreateSalonUseCase {
     dueñaPassword: string,
     dueñaWhatsApp: string,
   ): Promise<SalonOutput> {
+    // Validate + hash BEFORE writing anything: an owner-email conflict used to
+    // leave an orphan salon (and its horarios) behind.
+    const usuarioRepo = AppDataSource.getRepository(UsuarioEntity);
+    const existingUser = await usuarioRepo.findOneBy({ email: dueñaEmail });
+    if (existingUser) {
+      throw new ConflictError(`Ya existe un usuario con el email ${dueñaEmail}`);
+    }
+    const passwordHash = await bcrypt.hash(dueñaPassword, 12);
+
     // Generate unique API key
     const apiKeyN8n = crypto.randomBytes(32).toString('hex');
 
@@ -46,6 +55,7 @@ export class CreateSalonUseCase {
       logoUrl: input.logoUrl ?? undefined,
       colorPrimario: input.colorPrimario ?? undefined,
       colorSecundario: input.colorSecundario ?? undefined,
+      colorDominante: input.colorDominante ?? undefined,
       tema: input.tema ?? undefined,
       horasCancelacion: input.horasCancelacion ?? 24,
     } as Partial<SalonEntity>);
@@ -64,13 +74,6 @@ export class CreateSalonUseCase {
     await horarioRepo.save(horarios);
 
     // Create dueña user for the salon
-    const usuarioRepo = AppDataSource.getRepository(UsuarioEntity);
-    const existingUser = await usuarioRepo.findOneBy({ email: dueñaEmail });
-    if (existingUser) {
-      throw new ConflictError(`Ya existe un usuario con el email ${dueñaEmail}`);
-    }
-
-    const passwordHash = await bcrypt.hash(dueñaPassword, 12);
     await usuarioRepo.save({
       nombre: dueñaNombre,
       email: dueñaEmail,
@@ -103,6 +106,7 @@ export class CreateSalonUseCase {
       logoUrl: entity.logoUrl ?? null,
       colorPrimario: entity.colorPrimario ?? null,
       colorSecundario: entity.colorSecundario ?? null,
+      colorDominante: entity.colorDominante ?? null,
       tema: entity.tema ?? null,
       horasCancelacion: entity.horasCancelacion,
       creadoEn: entity.creadoEn,

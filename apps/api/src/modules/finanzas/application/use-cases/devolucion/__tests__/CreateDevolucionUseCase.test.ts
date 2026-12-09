@@ -399,4 +399,22 @@ describe('CreateDevolucionUseCase', () => {
     expect(qr!.commitTransaction).not.toHaveBeenCalled();
     expect(qr!.release).toHaveBeenCalledTimes(1);
   });
+
+  it('rechaza una devolución sobre un registro de otro salón (404, sin escrituras)', async () => {
+    mockRegistroRepo.findById.mockResolvedValue(makeRegistro({ salonId: 2 }));
+
+    await expect(
+      useCase.execute({
+        salonId: 1,
+        registroServicioId: 10,
+        motivo: 'Otro salón',
+        cantidad: 1,
+        montoDevolucion: 30000,
+        regresaAlStock: false,
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    expect(mockDevolucionRepo.create).not.toHaveBeenCalled();
+    expect(mockRegistroRepo.update).not.toHaveBeenCalled();
+  });
 });

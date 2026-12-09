@@ -1,15 +1,14 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Skeleton, Button } from '@pos-final/ui';
+import { Skeleton, Button, DataTable, DataTableActionButton, StatusBadge } from '@pos-final/ui';
+import type { DataTableColumn } from '@pos-final/ui';
 import { Rol, type IUser } from '@pos-final/types';
 import api from '../services/api.js';
 import SalonSwitcher from '../components/SalonSwitcher.js';
 import PaginationBar from '../components/PaginationBar.js';
-import TableSkeleton from '../components/TableSkeleton.js';
 import MoneyInput from '../components/MoneyInput.js';
 import { formatCurrency } from '../utils/format.js';
-import styles from './ServiciosPage.module.css';
 import {
   fetchServicios,
   type Servicio,
@@ -182,7 +181,6 @@ const ServiciosPage: React.FC = () => {
     return stored ? Number(stored) : user.salonId;
   }, [user]);
 
-  const hasData = useMemo(() => servicios.length > 0, [servicios]);
 
   /* ── Debounced search ── */
   const handleSearchChange = (value: string) => {
@@ -271,6 +269,90 @@ const ServiciosPage: React.FC = () => {
     });
     setShowModal(true);
   };
+
+  const servicioColumns: DataTableColumn<Servicio>[] = [
+    {
+      key: 'nombre',
+      header: 'Servicio',
+      isTitle: true,
+      render: (svc) => (
+        <span style={{ fontWeight: 600, color: svc.activo ? 'var(--text-primary)' : 'var(--text-dim)' }}>
+          {svc.nombre}
+        </span>
+      ),
+    },
+    {
+      key: 'duracion',
+      header: 'Duración',
+      width: '100px',
+      mobileLabel: 'Duración',
+      render: (svc) => `${svc.duracionMinutos} min`,
+    },
+    {
+      key: 'precio',
+      header: 'Precio',
+      align: 'right',
+      width: '110px',
+      mobileLabel: 'Precio',
+      render: (svc) => (
+        <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+          {formatCurrency(svc.precioBase)}
+        </span>
+      ),
+    },
+    {
+      key: 'costo',
+      header: 'Costo insumos',
+      align: 'right',
+      width: '130px',
+      mobileLabel: 'Costo insumos',
+      render: (svc) => {
+        if (svc.tipoCostoInsumo === 'POR_GRAMO') {
+          return svc.precioPorGramo
+            ? `${formatCurrency(svc.precioPorGramo)} /g`
+            : '—';
+        }
+        return (svc.costoBaseInsumos ?? 0) > 0
+          ? formatCurrency(svc.costoBaseInsumos ?? 0)
+          : '—';
+      },
+    },
+    {
+      key: 'categoria',
+      header: 'Categoría',
+      mobileLabel: 'Categoría',
+      render: (svc) => (
+        <span style={{ color: 'var(--text-secondary)' }}>{svc.categoria?.nombre ?? '—'}</span>
+      ),
+    },
+    {
+      key: 'estado',
+      header: 'Estado',
+      width: '100px',
+      mobileLabel: 'Estado',
+      render: (svc) => (
+        <StatusBadge tone={svc.activo ? 'success' : 'neutral'}>
+          {svc.activo ? 'Activo' : 'Inactivo'}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'creado',
+      header: 'Creado',
+      width: '110px',
+      mobileHidden: true,
+      render: (svc) =>
+        svc.creadoEn ? new Date(svc.creadoEn).toLocaleDateString('es-CO') : '—',
+    },
+    {
+      key: 'modificado',
+      header: 'Modificado',
+      width: '110px',
+      mobileHidden: true,
+      render: (svc) =>
+        svc.actualizadoEn ? new Date(svc.actualizadoEn).toLocaleDateString('es-CO') : '—',
+    },
+  ];
 
   /* ── Create / Update ── */
   const handleSave = async () => {
@@ -418,207 +500,72 @@ const ServiciosPage: React.FC = () => {
             </motion.div>
           </motion.div>
 
-          {/* ── Content area ── */}
-          {dataLoading ? (
-            <TableSkeleton
-              columns={['Nombre', 'Duración', 'Precio', 'Costo base insumos', 'Categoría', 'Estado', 'Creado', 'Modificado', 'Acción']}
-              rows={5}
-            />
-          ) : dataError ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                padding: '3rem 2rem',
-                textAlign: 'center',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-              }}
-            >
-              <span style={{ fontSize: '2rem', marginBottom: '0.75rem' }}>⚠️</span>
-              <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '0.875rem', color: 'var(--danger)', marginBottom: '1rem' }}>
-                {dataError}
-              </p>
-              <Button variant="secondary" size="sm" onClick={fetchData}>
-                Reintentar
-              </Button>
-            </motion.div>
-          ) : !hasData ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '4rem 2rem',
-                textAlign: 'center',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-              }}
-            >
-              <span style={{ fontSize: '3rem', marginBottom: '1rem' }}>💅</span>
-              <h2
-                style={{
-                  fontFamily: "'Playfair Display', serif",
-                  fontSize: '1.25rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary)',
-                  marginBottom: '0.5rem',
-                }}
-              >
-                {debouncedSearch ? 'Sin resultados' : 'No hay servicios'}
-              </h2>
-              <p
-                style={{
-                  fontFamily: "'DM Sans', sans-serif",
-                  fontSize: '0.8125rem',
-                  color: 'var(--text-secondary)',
-                  marginBottom: '1.5rem',
-                  maxWidth: '320px',
-                }}
-              >
-                {debouncedSearch
-                  ? 'No encontramos servicios con ese nombre.'
-                  : 'Agregá tu primer servicio para empezar a usarlo en las citas.'}
-              </p>
-              {!debouncedSearch && (
-                <motion.button
-                  style={primaryBtnStyle}
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => {
-                    resetForm();
-                    setShowModal(true);
+          {/* ── List (sistema único de tablas) ── */}
+          <DataTable<Servicio>
+            ariaLabel="Servicios"
+            columns={servicioColumns}
+            rows={servicios}
+            getRowId={(svc) => svc.id}
+            loading={dataLoading}
+            error={
+              dataError ? (
+                <div>
+                  <p style={{ color: 'var(--danger)', marginBottom: '0.75rem' }}>{dataError}</p>
+                  <Button variant="secondary" size="sm" onClick={fetchData}>
+                    Reintentar
+                  </Button>
+                </div>
+              ) : undefined
+            }
+            empty={
+              <div>
+                <span style={{ fontSize: '2rem' }} aria-hidden="true">
+                  💅
+                </span>
+                <h2
+                  style={{
+                    fontFamily: "'Playfair Display', serif",
+                    fontSize: '1.25rem',
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
+                    margin: '0.5rem 0',
                   }}
                 >
-                  + Nuevo Servicio
-                </motion.button>
-              )}
-            </motion.div>
-          ) : (
-            <>
-              <div
-                style={{
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-surface)',
-                  overflowX: 'auto',
-                  opacity: 1,
-                  visibility: 'visible' as const,
-                }}
-              >
-              {/* Table header */}
-              <div className={styles.gridHeader}>
-                <span>Nombre</span>
-                <span>Duración</span>
-                <span>Precio</span>
-                <span>Costo base insumos</span>
-                <span>Categoría</span>
-                <span>Estado</span>
-                <span>Creado</span>
-                <span>Modificado</span>
-                <span style={{ textAlign: 'right' }}>Acción</span>
+                  {debouncedSearch ? 'Sin resultados' : 'No hay servicios'}
+                </h2>
+                <p style={{ color: 'var(--text-secondary)', maxWidth: 320 }}>
+                  {debouncedSearch
+                    ? 'No encontramos servicios con ese nombre.'
+                    : 'Agregá tu primer servicio para empezar a usarlo en las citas.'}
+                </p>
+                {!debouncedSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetForm();
+                      setShowModal(true);
+                    }}
+                    style={{ ...primaryBtnStyle, marginTop: '1rem' }}
+                  >
+                    + Nuevo Servicio
+                  </button>
+                )}
               </div>
-
-              {/* Rows — active first, then inactive */}
-              {servicios.map((svc) => (
-                <motion.div
-                  key={svc.id}
-                  className={styles.gridRow}
-                  whileHover={{ background: 'var(--bg-hover)' }}
-                  transition={{ duration: 0.15 }}
-                >
-                  <span style={{ fontWeight: 500, color: svc.activo ? 'var(--text-primary)' : 'var(--text-dim)' }} data-label="Nombre">
-                    {svc.nombre}
-                  </span>
-                  <span style={{ color: 'var(--text-secondary)' }} data-label="Duración">
-                    {svc.duracionMinutos} min
-                  </span>
-                  <span style={{ color: 'var(--accent)', fontWeight: 500 }} data-label="Precio">
-                    {formatCurrency(svc.precioBase)}
-                  </span>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }} data-label="Costo base insumos">
-                    {svc.tipoCostoInsumo === 'POR_GRAMO'
-                      ? svc.precioPorGramo
-                        ? `${formatCurrency(svc.precioPorGramo)} /g`
-                        : '—'
-                      : (svc.costoBaseInsumos ?? 0) > 0
-                        ? formatCurrency(svc.costoBaseInsumos ?? 0)
-                        : '—'}
-                  </span>
-                  <span style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }} data-label="Categoría">
-                    {svc.categoria?.nombre ?? '—'}
-                  </span>
-                  <span data-label="Estado">
-                    <span style={{
-                      fontSize: '0.65rem',
-                      padding: '0.15rem 0.45rem',
-                      borderRadius: 'var(--radius-sm)',
-                      fontWeight: 600,
-                      fontFamily: "'DM Sans', sans-serif",
-                      whiteSpace: 'nowrap',
-                      background: svc.activo ? 'rgba(80,200,120,0.15)' : 'rgba(140,136,148,0.15)',
-                      color: svc.activo ? '#50c878' : 'var(--text-dim)',
-                      border: svc.activo ? '1px solid rgba(80,200,120,0.3)' : '1px solid rgba(140,136,148,0.3)',
-                    }}>
-                      {svc.activo ? 'Activo' : 'Inactivo'}
-                    </span>
-                  </span>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }} data-label="Creado">
-                    {svc.creadoEn ? new Date(svc.creadoEn).toLocaleDateString('es-CL') : '—'}
-                  </span>
-                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }} data-label="Modificado">
-                    {svc.actualizadoEn ? new Date(svc.actualizadoEn).toLocaleDateString('es-CL') : '—'}
-                  </span>
-                  <span style={{ display: 'flex', gap: '0.35rem', justifyContent: 'flex-end' }} data-label="Acciones">
-                    <button
-                      onClick={() => openEdit(svc)}
-                      style={{
-                        background: 'none',
-                        border: '1px solid var(--border)',
-                        borderRadius: 'var(--radius-sm)',
-                        color: 'var(--text-secondary)',
-                        padding: '0.25rem 0.5rem',
-                        fontSize: '0.7rem',
-                        cursor: 'pointer',
-                        transition: 'color 0.2s, border-color 0.2s',
-                      }}
-                      onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--accent)'; e.currentTarget.style.borderColor = 'var(--accent)'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border)'; }}
-                    >
-                      Editar
-                    </button>
-                    <button
-                      onClick={() => setDeleting(svc)}
-                      style={{
-                        background: 'none',
-                        border: '1px solid var(--border)',
-                        borderRadius: 'var(--radius-sm)',
-                        color: 'var(--danger)',
-                        padding: '0.25rem 0.5rem',
-                        fontSize: '0.7rem',
-                        cursor: 'pointer',
-                        transition: 'border-color 0.2s',
-                      }}
-                      onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--danger)'; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; }}
-                    >
-                      Eliminar
-                    </button>
-                  </span>
-                </motion.div>
-              ))}
-              </div>
-
-              {/* ── Pagination ── */}
+            }
+            actions={{
+              header: 'Acciones',
+              render: (svc) => (
+                <>
+                  <DataTableActionButton onClick={() => openEdit(svc)}>
+                    Editar
+                  </DataTableActionButton>
+                  <DataTableActionButton variant="danger" onClick={() => setDeleting(svc)}>
+                    Eliminar
+                  </DataTableActionButton>
+                </>
+              ),
+            }}
+            footer={
               <PaginationBar
                 page={currentPage}
                 totalPages={pageCount}
@@ -627,8 +574,8 @@ const ServiciosPage: React.FC = () => {
                 onPrev={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 onNext={() => setCurrentPage((p) => Math.min(pageCount, p + 1))}
               />
-            </>
-          )}
+            }
+          />
 
       {/* ── Create / Edit Modal ── */}
       <AnimatePresence>

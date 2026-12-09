@@ -141,11 +141,6 @@ function getWeekDays(monday: Date): Date[] {
   });
 }
 
-function isCurrentMonth(d: Date): boolean {
-  const now = new Date(Date.now() - 5 * 3_600_000); // mes en Colombia
-  return d.getUTCMonth() === now.getUTCMonth() && d.getUTCFullYear() === now.getUTCFullYear();
-}
-
 /** '2026-08' → 'Ago' (mes corto en español). */
 function mesLabel(mes: string): string {
   const m = Number(mes.slice(5, 7));
@@ -502,16 +497,6 @@ const DashboardPage: React.FC = () => {
     [empleadas],
   );
 
-  const newClientsThisMonth = useMemo(
-    () =>
-      clientes.filter((c) => {
-        if (!c.createdAt) return false;
-        const d = new Date(c.createdAt);
-        return isCurrentMonth(d);
-      }).length,
-    [clientes],
-  );
-
   const weekDays = useMemo(() => getWeekDays(getMonday(new Date())), []);
 
   const chartData = useMemo(
@@ -682,31 +667,16 @@ const DashboardPage: React.FC = () => {
           icon={<TrendingUp sx={{ fontSize: 20 }} />}
           value={resumen ? formatCurrency(resumen.totalIngresos) : '$0'}
           label="TOTAL INGRESOS"
-          trend={
-            resumen && resumen.cantidadAtenciones > 0
-              ? { value: 12.5, positive: true }
-              : undefined
-          }
         />
         <KpiCard
           icon={<CalendarMonth sx={{ fontSize: 20 }} />}
           value={todayCitas.length}
           label="Citas hoy"
-          trend={
-            todayCitas.length > 0
-              ? { value: todayCitas.length, positive: true }
-              : undefined
-          }
         />
         <KpiCard
           icon={<Group sx={{ fontSize: 20 }} />}
           value={clientes.length}
           label="Clientes"
-          trend={
-            newClientsThisMonth > 0
-              ? { value: newClientsThisMonth, positive: true }
-              : undefined
-          }
         />
         <KpiCard
           icon={<BadgeIcon sx={{ fontSize: 20 }} />}
@@ -804,24 +774,24 @@ const DashboardPage: React.FC = () => {
               >
                 <CartesianGrid
                   strokeDasharray="3 3"
-                  stroke="rgba(255,255,255,0.06)"
+                  stroke="var(--border)"
                   vertical={false}
                 />
                 <XAxis
                   dataKey="day"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: '#9E9E9E', fontSize: 12 }}
+                  tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
                 />
                 <YAxis
                   allowDecimals={false}
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: '#9E9E9E', fontSize: 12 }}
+                  tick={{ fill: 'var(--text-secondary)', fontSize: 12 }}
                 />
                 <Tooltip
                   content={<ChartTooltipContent />}
-                  cursor={{ fill: 'rgba(255,255,255,0.03)' }}
+                  cursor={{ fill: 'var(--bg-hover)' }}
                 />
                 <Bar
                   dataKey="citas"
@@ -882,21 +852,21 @@ const DashboardPage: React.FC = () => {
                 </Typography>
                 <ResponsiveContainer width="100%" height={200}>
                   <LineChart data={mensualData} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis
                       dataKey="mes"
                       tickFormatter={mesLabel}
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: '#9E9E9E', fontSize: 11 }}
+                      tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
                     />
                     <YAxis
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: '#9E9E9E', fontSize: 11 }}
+                      tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
                       tickFormatter={formatCompact}
                     />
-                    <Tooltip content={<MoneyTooltipContent />} cursor={{ stroke: 'rgba(255,255,255,0.15)' }} />
+                    <Tooltip content={<MoneyTooltipContent />} cursor={{ stroke: 'var(--border)' }} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
                     <Line
                       type="monotone"
@@ -940,21 +910,21 @@ const DashboardPage: React.FC = () => {
                 </Typography>
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={mensualData} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
                     <XAxis
                       dataKey="mes"
                       tickFormatter={mesLabel}
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: '#9E9E9E', fontSize: 11 }}
+                      tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
                     />
                     <YAxis
                       axisLine={false}
                       tickLine={false}
-                      tick={{ fill: '#9E9E9E', fontSize: 11 }}
+                      tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
                       tickFormatter={formatCompact}
                     />
-                    <Tooltip content={<MoneyTooltipContent />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
+                    <Tooltip content={<MoneyTooltipContent />} cursor={{ fill: 'var(--bg-hover)' }} />
                     <Bar dataKey="ingresos" name="Ingresos" fill="#D4A853" radius={[4, 4, 0, 0]} maxBarSize={40} />
                   </BarChart>
                 </ResponsiveContainer>

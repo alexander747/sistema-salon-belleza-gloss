@@ -29,6 +29,7 @@ export class GetSalonByApiKeyUseCase {
       logoUrl: salon.logoUrl ?? null,
       colorPrimario: salon.colorPrimario ?? null,
       colorSecundario: salon.colorSecundario ?? null,
+      colorDominante: salon.colorDominante ?? null,
       tema: salon.tema ?? null,
       horasCancelacion: salon.horasCancelacion,
       creadoEn: salon.creadoEn,

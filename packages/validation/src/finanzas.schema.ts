@@ -118,8 +118,17 @@ export const createDevolucionSchema = z.object({
   registroServicioId: z.number().int().positive('El registroServicioId es requerido'),
   productoId: z.number().int().positive().optional(),
   motivo: z.string().min(1, 'El motivo es requerido').max(300),
-  cantidad: z.number().positive('La cantidad debe ser positiva').default(1),
+  cantidad: z.number().int().positive('La cantidad debe ser un entero positivo').default(1),
+  /**
+   * Dinero que se reintegra. Es obligatorio y positivo: un monto negativo
+   * revertiría el egreso del arqueo y crearía dinero de la nada.
+   */
+  montoDevolucion: z
+    .number({ invalid_type_error: 'El monto de la devolución es requerido' })
+    .positive('El monto de la devolución debe ser positivo')
+    .max(9999999999.99, 'El monto de la devolución es demasiado grande'),
   regresaAlStock: z.boolean().default(true),
+  metodoPago: z.enum(['EFECTIVO', 'TRANSFERENCIA', 'TARJETA']).optional(),
 });
 
 export type CreateDevolucionInput = z.infer<typeof createDevolucionSchema>;

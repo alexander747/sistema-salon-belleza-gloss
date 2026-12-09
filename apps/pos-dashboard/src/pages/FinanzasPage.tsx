@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Button, Skeleton } from '@pos-final/ui';
+import { Button, Skeleton, DataTable, DataTableActionButton, StatusBadge } from '@pos-final/ui';
+import type { DataTableColumn } from '@pos-final/ui';
 import { Rol, type IUser } from '@pos-final/types';
 import api from '../services/api.js';
 import SalonSwitcher from '../components/SalonSwitcher.js';
@@ -534,14 +535,6 @@ function getMonthISO(d: Date): string {
   return `${y}-${m}`;
 }
 
-function getCategoryBadge(categoria: string): string {
-  const cat = categoria?.toUpperCase() ?? '';
-  if (cat === 'SERVICIOS' || cat === 'PRODUCTOS') return styles.badgeServicios;
-  if (cat === 'NOMINA') return styles.badgeNomina;
-  if (cat === 'ARRIENDO' || cat === 'SERVICIOS_PUBLICOS' || cat === 'MARKETING') return styles.badgeProductos;
-  return styles.badgeDefault;
-}
-
 /* ── Inline Styles ── */
 
 const primaryBtnStyle: React.CSSProperties = {
@@ -938,6 +931,136 @@ const RegistrosTab: React.FC<RegistrosTabProps> = ({ salonId, user, onNavigateTo
   const hiddenTiraKeys = new Set(['propinas-cierre', 'divider-2', 'caja-real']);
   const visibleTiraRows = tiraRows.filter((row) => !hiddenTiraKeys.has(row.key));
 
+  const registroColumns: DataTableColumn<Registro>[] = [
+    {
+      key: 'id',
+      header: '#',
+      width: '58px',
+      mobileHidden: true,
+      render: (reg) => (
+        <span style={{ color: 'var(--text-dim)', fontWeight: 600 }}>{reg.id}</span>
+      ),
+    },
+    {
+      key: 'cliente',
+      header: 'Cliente',
+      isTitle: true,
+      render: (reg) => (
+        <span style={{ fontWeight: 600 }}>
+          {reg._clienteNombre ?? `Cliente #${reg.clienteId}`}
+        </span>
+      ),
+    },
+    {
+      key: 'fecha',
+      header: 'Fecha / hora',
+      width: '130px',
+      mobileLabel: 'Fecha',
+      render: (reg) => (
+        <span style={{ whiteSpace: 'nowrap', fontSize: '0.75rem' }}>
+          {formatShortDate(reg.fechaHora ?? reg.creadoEn)}
+          <span style={{ color: 'var(--text-dim)' }}>
+            {' · '}
+            {formatTimeAMPM(reg.fechaHora ?? reg.creadoEn)}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: 'empleada',
+      header: 'Empleado',
+      mobileLabel: 'Empleado',
+      render: (reg) => (
+        <span style={{ color: 'var(--text-secondary)' }}>
+          {reg._empleadaNombre ?? `Usuaria #${reg.usuarioId}`}
+        </span>
+      ),
+    },
+    {
+      key: 'servicios',
+      header: 'Servicios',
+      align: 'right',
+      width: '110px',
+      mobileLabel: 'Servicios',
+      render: (reg) =>
+        reg.totalServicios > 0 ? formatCurrency(reg.totalServicios) : '—',
+    },
+    {
+      key: 'productos',
+      header: 'Productos',
+      align: 'right',
+      width: '110px',
+      mobileLabel: 'Productos',
+      render: (reg) =>
+        reg.totalProductos > 0 ? formatCurrency(reg.totalProductos) : '—',
+    },
+    {
+      key: 'descuento',
+      header: 'Dto.%',
+      align: 'center',
+      width: '90px',
+      mobileHidden: true,
+      render: (reg) =>
+        reg.porcentajeDescuento != null && reg.porcentajeDescuento > 0 ? (
+          <span style={{ color: 'var(--danger)', fontWeight: 600 }}>
+            {reg.porcentajeDescuento}%
+          </span>
+        ) : (
+          <span style={{ color: 'var(--text-dim)' }}>—</span>
+        ),
+    },
+    {
+      key: 'ajustado',
+      header: 'Ajustado',
+      align: 'right',
+      width: '105px',
+      mobileHidden: true,
+      render: (reg) =>
+        reg.precioAjustado ? (
+          <span style={{ color: 'var(--danger)', fontWeight: 600, fontSize: '0.75rem' }}>
+            -{formatCurrency(Math.max(0, (reg.valorOriginal ?? reg.montoTotal) - (reg.valorFinal ?? reg.montoTotal)))}
+          </span>
+        ) : (
+          <span style={{ color: 'var(--text-dim)' }}>—</span>
+        ),
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      align: 'right',
+      width: '110px',
+      mobileLabel: 'Total',
+      render: (reg) => (
+        <span style={{ fontWeight: 700, color: 'var(--accent)' }}>
+          {formatCurrency(calcTotal(reg))}
+        </span>
+      ),
+    },
+    {
+      key: 'metodo',
+      header: 'Método de pago',
+      width: '125px',
+      mobileLabel: 'Método de pago',
+      render: (reg) => (
+        <span style={{ fontSize: '0.75rem' }}>{labelMetodoPago(reg)}</span>
+      ),
+    },
+    {
+      key: 'estado',
+      header: 'Estado',
+      width: '110px',
+      mobileLabel: 'Estado',
+      render: (reg) =>
+        reg.estado === 'ANULADO' ? (
+          <StatusBadge tone="danger">Anulado</StatusBadge>
+        ) : reg.estaPagadaEmpleada ? (
+          <StatusBadge tone="success">Liquidado</StatusBadge>
+        ) : (
+          <StatusBadge tone="info">Activo</StatusBadge>
+        ),
+    },
+  ];
+
   /* ── Skeleton ── */
   if (loading) {
     return (
@@ -1308,149 +1431,54 @@ const RegistrosTab: React.FC<RegistrosTabProps> = ({ salonId, user, onNavigateTo
         </div>
       </div>
 
-      {/* ── Registros Table ── */}
-      {registros.length === 0 ? (
-        <div className={styles.emptyState}>
-          <span className={styles.emptyIcon}>📋</span>
-          <h3 className={styles.emptyTitle}>No hay registros para este período</h3>
-          <p className={styles.emptySubtitle}>
-            Los registros de ventas aparecerán aquí cuando completes citas desde la agenda.
-          </p>
-        </div>
-      ) : (
-        <div className={styles.tableWrapper}>
-          <table className={`${styles.table} ${styles.registrosTable}`}>
-            <thead className={styles.tableHead}>
-              <tr>
-                <th>#</th>
-                <th>Fecha</th>
-                <th>Hora</th>
-                <th>Cliente</th>
-                <th>Empleada</th>
-                <th>Servicios</th>
-                <th>Productos</th>
-                <th>Dto.%</th>
-                <th>Ajustado</th>
-                <th>Total</th>
-                <th>Método de pago</th>
-                <th>Estado</th>
-                <th className={styles.stickyActions}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {registros.map((reg, idx) => (
-                <motion.tr
-                  key={reg.id}
-                  className={styles.tableRow}
-                  variants={itemVariants}
-                  initial="hidden"
-                  animate="show"
-                  transition={{ delay: idx * 0.03 }}
+      {/* ── Tabla de registros (sistema único: DataTable) ── */}
+      <DataTable<Registro>
+        ariaLabel="Registros de ventas"
+        columns={registroColumns}
+        rows={registros}
+        getRowId={(reg) => reg.id}
+        empty={
+          <>
+            <span className={styles.emptyIcon} aria-hidden="true">📋</span>
+            <h3 className={styles.emptyTitle}>No hay registros para este período</h3>
+            <p className={styles.emptySubtitle}>
+              Los registros de ventas aparecerán aquí cuando completes citas desde la agenda.
+            </p>
+          </>
+        }
+        actions={{
+          header: 'Acciones',
+          render: (reg) => (
+            <>
+              <DataTableActionButton
+                aria-label="Ver detalle"
+                onClick={() => openDetail(reg)}
+              >
+                Ver
+              </DataTableActionButton>
+              {reg.estado !== 'ANULADO' && !reg.estaPagadaEmpleada ? (
+                <DataTableActionButton
+                  variant="danger"
+                  aria-label={
+                    cajaCerradaAnular(reg)
+                      ? 'Anular bloqueado (caja cerrada)'
+                      : 'Anular'
+                  }
+                  onClick={() => !cajaCerradaAnular(reg) && openAnular(reg)}
+                  disabled={cajaCerradaAnular(reg)}
+                  title={
+                    cajaCerradaAnular(reg)
+                      ? 'No se puede anular: la caja de ese día ya está cerrada'
+                      : 'Anular'
+                  }
                 >
-                  <td data-label="#" style={{ color: 'var(--text-dim)', fontWeight: 600 }}>
-                    {reg.id}
-                  </td>
-                  {/* Fecha */}
-                  <td data-label="Fecha" style={{ color: 'var(--text-dim)', fontSize: '0.7rem', whiteSpace: 'nowrap' }}>
-                    {formatShortDate(reg.fechaHora ?? reg.creadoEn)}
-                  </td>
-                  {/* Hora */}
-                  <td data-label="Hora" style={{ color: 'var(--text-dim)', fontSize: '0.7rem', whiteSpace: 'nowrap' }}>
-                    {formatTimeAMPM(reg.fechaHora ?? reg.creadoEn)}
-                  </td>
-                  <td data-label="Cliente" style={{ fontWeight: 500 }}>
-                    {reg._clienteNombre ?? `Cliente #${reg.clienteId}`}
-                  </td>
-                  <td data-label="Empleada" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                    {reg._empleadaNombre ?? `Usuaria #${reg.usuarioId}`}
-                  </td>
-                  <td data-label="Servicios" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                    {reg.totalServicios > 0 ? formatCurrency(reg.totalServicios) : '---'}
-                  </td>
-                  <td data-label="Productos" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                    {reg.totalProductos > 0 ? formatCurrency(reg.totalProductos) : '---'}
-                  </td>
-                  {/* Descuento */}
-                  <td data-label="Dto.%" style={{ textAlign: 'center' }}>
-                    {reg.porcentajeDescuento != null && reg.porcentajeDescuento > 0 ? (
-                      <span
-                        style={{ color: 'var(--danger)', fontWeight: 500 }}
-                        title={`Alcance: ${reg.descuentoAlcance ?? 'AMBOS'}`}
-                      >
-                        {reg.porcentajeDescuento}%{' '}
-                        <span style={{ color: 'var(--text-dim)', fontWeight: 400, fontSize: '0.65rem' }}>
-                          {reg.descuentoAlcance === 'SERVICIOS'
-                            ? 'Serv'
-                            : reg.descuentoAlcance === 'PRODUCTOS'
-                              ? 'Prod'
-                              : 'Ambos'}
-                        </span>
-                      </span>
-                    ) : (
-                      <span style={{ color: 'var(--text-dim)' }}>—</span>
-                    )}
-                  </td>
-                  {/* Ajustado */}
-                  <td data-label="Ajustado" style={{ textAlign: 'center' }}>
-                    {reg.precioAjustado ? (
-                      <span style={{ color: 'var(--danger)', fontWeight: 600, fontSize: '0.72rem' }}>
-                        -{formatCurrency(Math.max(0, (reg.valorOriginal ?? reg.montoTotal) - (reg.valorFinal ?? reg.montoTotal)))}
-                      </span>
-                    ) : (
-                      <span style={{ color: 'var(--text-dim)', fontSize: '0.65rem' }}>—</span>
-                    )}
-                  </td>
-                  <td data-label="Total" style={{ fontWeight: 600, color: 'var(--accent)' }}>
-                    {formatCurrency(calcTotal(reg))}
-                  </td>
-                  <td data-label="Método de pago">
-                    <span style={{ fontSize: '0.75rem' }}>
-                      {labelMetodoPago(reg)}
-                    </span>
-                  </td>
-                  <td data-label="Estado">
-                    {reg.estado === 'ANULADO' ? (
-                      <span className={`${styles.badge} ${styles.badgeEliminado}`}>Anulado</span>
-                    ) : reg.estaPagadaEmpleada ? (
-                      <span className={`${styles.badge} ${styles.badgeLiquidado ?? styles.badgeServicios}`} style={{ background: 'rgba(92,186,123,0.15)', color: 'var(--success)' }}>Liquidado</span>
-                    ) : (
-                      <span className={`${styles.badge} ${styles.badgeServicios}`}>Activo</span>
-                    )}
-                  </td>
-                  <td data-label="Acciones" className={styles.stickyActions}>
-                    <div style={{ display: 'flex', gap: '0.15rem' }}>
-                      <button
-                        className={styles.actionBtn}
-                        onClick={() => openDetail(reg)}
-                        title="Ver detalle"
-                        aria-label="Ver detalle"
-                      >
-                        👁️
-                      </button>
-                      {reg.estado !== 'ANULADO' && !reg.estaPagadaEmpleada ? (
-                        <button
-                          className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-                          onClick={() => !cajaCerradaAnular(reg) && openAnular(reg)}
-                          disabled={cajaCerradaAnular(reg)}
-                          title={
-                            cajaCerradaAnular(reg)
-                              ? 'No se puede anular: la caja de ese día ya está cerrada'
-                              : 'Anular'
-                          }
-                          aria-label={cajaCerradaAnular(reg) ? 'Anular bloqueado (caja cerrada)' : 'Anular'}
-                          style={cajaCerradaAnular(reg) ? { opacity: 0.35, cursor: 'not-allowed' } : undefined}
-                        >
-                          🚫
-                        </button>
-                      ) : null}
-                    </div>
-                  </td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                  Anular
+                </DataTableActionButton>
+              ) : null}
+            </>
+          ),
+        }}
+      />
 
       {/* ── Pagination controls ── */}
       <PaginationBar
@@ -1557,6 +1585,92 @@ const RenderRegistroDetail: React.FC<RegistroDetailProps> = ({ registro, calcTot
     usuarioId === registro.usuarioId && registro._empleadaNombre
       ? registro._empleadaNombre
       : `Empleada #${usuarioId}`;
+  interface LineaDetalle {
+    key: string;
+    tipo: 'SERVICIO' | 'PRODUCTO';
+    nombre: string;
+    cantidad: number;
+    precioUnitario: number;
+    subtotal: number;
+    insumos: string | null;
+  }
+
+  const lineasDetalle: LineaDetalle[] = [
+    ...servicios.map((si, index) => ({
+      key: `servicio-${si.id}`,
+      tipo: 'SERVICIO' as const,
+      nombre: si.nombreServicio,
+      cantidad: 1,
+      precioUnitario: allocation.servicios[index] ?? 0,
+      subtotal: allocation.servicios[index] ?? 0,
+      insumos: detalleInsumos(si),
+    })),
+    ...productos.map((pv, index) => {
+      const subtotal = allocation.productos[index] ?? 0;
+      const cantidad = Number(pv.cantidad) || 1;
+      return {
+        key: `producto-${pv.id}`,
+        tipo: 'PRODUCTO' as const,
+        nombre: pv.nombre,
+        cantidad,
+        precioUnitario: Math.round(subtotal / cantidad),
+        subtotal,
+        insumos: null,
+      };
+    }),
+  ];
+
+  const lineaColumns: DataTableColumn<LineaDetalle>[] = [
+    {
+      key: 'concepto',
+      header: 'Concepto',
+      isTitle: true,
+      render: (linea) => (
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 600 }}>{linea.nombre}</span>
+            <span
+              className={`${styles.detailTypeChip} ${
+                linea.tipo === 'SERVICIO' ? styles.detailTypeServicio : styles.detailTypeProducto
+              }`}
+            >
+              {linea.tipo === 'SERVICIO' ? 'Servicio' : 'Producto'}
+            </span>
+          </div>
+          {linea.insumos && (
+            <div className={styles.detailItemMeta}>{linea.insumos}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'cantidad',
+      header: 'Cant.',
+      align: 'center',
+      width: '80px',
+      mobileLabel: 'Cant.',
+      render: (linea) => linea.cantidad,
+    },
+    {
+      key: 'precio',
+      header: 'Precio unit.',
+      align: 'right',
+      width: '130px',
+      mobileLabel: 'Precio unit.',
+      render: (linea) => formatCurrency(linea.precioUnitario),
+    },
+    {
+      key: 'subtotal',
+      header: 'Subtotal',
+      align: 'right',
+      width: '125px',
+      mobileLabel: 'Subtotal',
+      render: (linea) => (
+        <span style={{ fontWeight: 600 }}>{formatCurrency(linea.subtotal)}</span>
+      ),
+    },
+  ];
+
 
   return (
     <motion.div
@@ -1649,83 +1763,29 @@ const RenderRegistroDetail: React.FC<RegistroDetailProps> = ({ registro, calcTot
             {(servicios.length > 0 || productos.length > 0) && (
               <section className={styles.detailSection}>
                 <h4 className={styles.sectionSubtitle}>Ítems del registro</h4>
-                <div className={styles.detailItemsScroll}>
-                  <table className={styles.detailItemsTable}>
-                    <thead>
-                      <tr>
-                        <th scope="col">Concepto</th>
-                        <th scope="col" className={styles.detailItemsColNum}>Cant.</th>
-                        <th scope="col" className={styles.detailItemsColPrice}>Precio unit.</th>
-                        <th scope="col" className={styles.detailItemPrice}>Subtotal</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {servicios.map((si, index) => {
-                        const insumos = detalleInsumos(si);
-                        const precioEfectivo = allocation.servicios[index] ?? 0;
-                        return (
-                          <tr key={`servicio-${si.id}`}>
-                            <td>
-                              <div className={styles.detailItemMain}>
-                                <span className={styles.detailItemName}>{si.nombreServicio}</span>
-                                <div className={styles.detailItemTags}>
-                                  <span className={`${styles.detailTypeChip} ${styles.detailTypeServicio}`}>
-                                    Servicio
-                                  </span>
-                                  {insumos && <span className={styles.detailItemMeta}>{insumos}</span>}
-                                </div>
-                              </div>
-                            </td>
-                            {/* Services carry no per-line quantity in the DTO:
-                                the server expands `cantidad` into N unit rows. */}
-                            <td className={styles.detailItemsColNum}>1</td>
-                            <td className={styles.detailItemsColPrice}>{formatCurrency(precioEfectivo)}</td>
-                            <td className={styles.detailItemPrice}>{formatCurrency(precioEfectivo)}</td>
-                          </tr>
-                        );
-                      })}
-                      {productos.map((pv, index) => {
-                        const subtotalEfectivo = allocation.productos[index] ?? 0;
-                        const cantidad = Number(pv.cantidad) || 1;
-                        const precioUnitarioEfectivo = Math.round(subtotalEfectivo / cantidad);
-                        return (
-                          <tr key={`producto-${pv.id}`}>
-                            <td>
-                              <div className={styles.detailItemMain}>
-                                <span className={styles.detailItemName}>{pv.nombre}</span>
-                                <div className={styles.detailItemTags}>
-                                  <span className={`${styles.detailTypeChip} ${styles.detailTypeProducto}`}>
-                                    Producto
-                                  </span>
-                                </div>
-                              </div>
-                            </td>
-                            <td className={styles.detailItemsColNum}>{pv.cantidad}</td>
-                            <td className={styles.detailItemsColPrice}>{formatCurrency(precioUnitarioEfectivo)}</td>
-                            <td className={styles.detailItemPrice}>{formatCurrency(subtotalEfectivo)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      {servicios.length > 0 && (
-                        <tr>
-                          <td colSpan={3}>Subtotal servicios</td>
-                          <td className={styles.detailItemPrice}>{formatCurrency(subtotalServiciosEfectivo)}</td>
-                        </tr>
-                      )}
-                      {productos.length > 0 && (
-                        <tr>
-                          <td colSpan={3}>Subtotal productos</td>
-                          <td className={styles.detailItemPrice}>{formatCurrency(subtotalProductosEfectivo)}</td>
-                        </tr>
-                      )}
-                      <tr className={styles.detailItemsTotalRow}>
-                        <td colSpan={3}>Total ítems</td>
-                        <td className={styles.detailItemPrice}>{formatCurrency(totalItems)}</td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                <DataTable<LineaDetalle>
+                  ariaLabel="Ítems del registro"
+                  columns={lineaColumns}
+                  rows={lineasDetalle}
+                  getRowId={(linea) => linea.key}
+                />
+                <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                  {servicios.length > 0 && (
+                    <div className={styles.detailTotalsRow}>
+                      <span className={styles.detailTotalsLabel}>Subtotal servicios</span>
+                      <span className={styles.detailTotalsValue}>{formatCurrency(subtotalServiciosEfectivo)}</span>
+                    </div>
+                  )}
+                  {productos.length > 0 && (
+                    <div className={styles.detailTotalsRow}>
+                      <span className={styles.detailTotalsLabel}>Subtotal productos</span>
+                      <span className={styles.detailTotalsValue}>{formatCurrency(subtotalProductosEfectivo)}</span>
+                    </div>
+                  )}
+                  <div className={`${styles.detailTotalsRow} ${styles.detailTotalsFinal}`}>
+                    <span>Total ítems</span>
+                    <span>{formatCurrency(totalItems)}</span>
+                  </div>
                 </div>
               </section>
             )}
@@ -2036,24 +2096,45 @@ const GastosTab: React.FC<{ salonId: number | null }> = ({ salonId }) => {
 
   const isValid = form.descripcion.trim().length > 0 && Number(form.monto) > 0;
 
-  if (loading) {
-    return (
-      <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-        <Skeleton height="60px" width="200px" variant="rect" style={{ marginBottom: '1rem' }} />
-        <TableSkeleton rows={5} columns={['Descripción', 'Categoría', 'Monto', 'Fecha', 'Acciones']} />
-      </motion.div>
-    );
-  }
-
-  if (error) {
-    return (
-      <motion.div key="error" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={styles.emptyState}>
-        <span className={styles.emptyIcon}>⚠️</span>
-        <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '0.875rem', color: 'var(--danger)', marginBottom: '1rem' }}>{error}</p>
-        <Button variant="secondary" size="sm" onClick={fetchGastos}>Reintentar</Button>
-      </motion.div>
-    );
-  }
+  const gastoColumns: DataTableColumn<Gasto>[] = [
+    {
+      key: 'descripcion',
+      header: 'Descripción',
+      isTitle: true,
+      render: (g) => <span style={{ fontWeight: 600 }}>{g.descripcion}</span>,
+    },
+    {
+      key: 'categoria',
+      header: 'Categoría',
+      width: '150px',
+      mobileLabel: 'Categoría',
+      render: (g) => (
+        <StatusBadge tone="neutral" dot={false}>
+          {GASTO_CATEGORIAS.find((c) => c.value === g.categoria)?.label ?? g.categoria}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'monto',
+      header: 'Monto',
+      align: 'right',
+      width: '120px',
+      mobileLabel: 'Monto',
+      render: (g) => (
+        <span style={{ fontWeight: 600, color: 'var(--danger)' }}>
+          {formatCurrency(Number(g.monto ?? 0))}
+        </span>
+      ),
+    },
+    {
+      key: 'fecha',
+      header: 'Fecha',
+      width: '110px',
+      mobileLabel: 'Fecha',
+      render: (g) =>
+        formatCalendarDate(g.fecha, { day: '2-digit', month: '2-digit', year: 'numeric' }),
+    },
+  ];
 
   return (
     <motion.div key="gastos" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
@@ -2084,81 +2165,66 @@ const GastosTab: React.FC<{ salonId: number | null }> = ({ salonId }) => {
         </motion.button>
       </div>
 
-      {/* ── Table ── */}
-      {gastos.length === 0 ? (
-        <div className={styles.emptyState}>
-          <span className={styles.emptyIcon}>💸</span>
-          <h3 className={styles.emptyTitle}>No hay gastos registrados</h3>
-          <p className={styles.emptySubtitle}>Agregá tu primer gasto para llevar el control financiero de tu salón.</p>
-          <motion.button style={primaryBtnStyle} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} onClick={openForm}>
-            Registrar gasto
-          </motion.button>
-        </div>
-      ) : (
-        <div className={styles.tableWrapper}>
-          <table className={styles.table}>
-            <thead className={styles.tableHead}>
-              <tr>
-                <th>Descripción</th>
-                <th>Categoría</th>
-                <th>Monto</th>
-                <th>Fecha</th>
-                <th className={styles.stickyActions}>Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {gastos.map((g, idx) => (
-                <motion.tr
-                  key={g.id}
-                  className={styles.tableRow}
-                  variants={itemVariants}
-                  initial="hidden"
-                  animate="show"
-                  transition={{ delay: idx * 0.03 }}
-                >
-                  <td data-label="Descripción" style={{ fontWeight: 500 }}>{g.descripcion}</td>
-                  <td data-label="Categoría">
-                    <span className={`${styles.badge} ${getCategoryBadge(g.categoria)}`}>
-                      {GASTO_CATEGORIAS.find((c) => c.value === g.categoria)?.label ?? g.categoria}
-                    </span>
-                  </td>
-                  <td data-label="Monto" style={{ fontWeight: 600, color: 'var(--danger)' }}>{formatCurrency(Number(g.monto ?? 0))}</td>
-                  <td data-label="Fecha" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>{formatCalendarDate(g.fecha, { day: '2-digit', month: '2-digit', year: 'numeric' })}</td>
-                  <td data-label="Acciones" className={styles.stickyActions}>
-                    {g.prestamoId ? (
-                      <span
-                        title="Gasto de un préstamo — se revierte cancelando el préstamo desde Préstamos"
-                        aria-label="Gasto de préstamo"
-                        style={{ cursor: 'help', opacity: 0.6, fontSize: '1.05rem' }}
-                      >
-                        🔒
-                      </span>
-                    ) : (
-                      <button
-                        className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-                        onClick={() => openDelete(g)}
-                        title="Eliminar"
-                        aria-label="Eliminar"
-                      >
-                        🗑️
-                      </button>
-                    )}
-                  </td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* ── Pagination controls ── */}
-      <PaginationBar
-        page={gastoPage}
-        totalPages={gastoMeta.totalPages}
-        total={gastoMeta.total}
-        label="registros"
-        onPrev={() => setGastoPage((p) => p - 1)}
-        onNext={() => setGastoPage((p) => p + 1)}
+      {/* ── Tabla (sistema único: DataTable) ── */}
+      <DataTable<Gasto>
+        ariaLabel="Gastos"
+        columns={gastoColumns}
+        rows={gastos}
+        getRowId={(g) => g.id}
+        loading={loading}
+        error={
+          error ? (
+            <div>
+              <p style={{ color: 'var(--danger)', marginBottom: '0.75rem' }}>{error}</p>
+              <Button variant="secondary" size="sm" onClick={fetchGastos}>
+                Reintentar
+              </Button>
+            </div>
+          ) : undefined
+        }
+        empty={
+          <>
+            <span className={styles.emptyIcon} aria-hidden="true">💸</span>
+            <h3 className={styles.emptyTitle}>No hay gastos registrados</h3>
+            <p className={styles.emptySubtitle}>
+              Agregá tu primer gasto para llevar el control financiero de tu salón.
+            </p>
+            <button type="button" style={primaryBtnStyle} onClick={openForm}>
+              Registrar gasto
+            </button>
+          </>
+        }
+        actions={{
+          header: 'Acciones',
+          render: (g) =>
+            g.prestamoId ? (
+              <span
+                title="Gasto de un préstamo — se revierte cancelando el préstamo desde Préstamos"
+                aria-label="Gasto de préstamo"
+                style={{ cursor: 'help', opacity: 0.6, fontSize: '1.05rem' }}
+              >
+                🔒
+              </span>
+            ) : (
+              <DataTableActionButton
+                variant="danger"
+                aria-label="Eliminar"
+                onClick={() => openDelete(g)}
+              >
+                Eliminar
+              </DataTableActionButton>
+            ),
+        }}
+        footer={
+          <PaginationBar
+            page={gastoPage}
+            totalPages={gastoMeta.totalPages}
+            total={gastoMeta.total}
+            label="registros"
+            onPrev={() => setGastoPage((p) => p - 1)}
+            onNext={() => setGastoPage((p) => p + 1)}
+          />
+        }
       />
 
       {/* ── Create Gasto Modal ── */}
@@ -2447,23 +2513,62 @@ const DevolucionesTab: React.FC<{ salonId: number | null }> = ({ salonId }) => {
 
   const isValid = form.motivo.trim().length > 0 && Number(form.montoDevolucion) > 0 && form.registroServicioId > 0;
 
-  if (loading) {
-    return (
-      <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-        <TableSkeleton rows={5} columns={['Tipo', 'Producto', 'Cantidad', 'Motivo', 'Monto dev.', 'Fecha']} />
-      </motion.div>
-    );
-  }
-
-  if (error) {
-    return (
-      <motion.div key="error" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={styles.emptyState}>
-        <span className={styles.emptyIcon}>⚠️</span>
-        <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '0.875rem', color: 'var(--danger)', marginBottom: '1rem' }}>{error}</p>
-        <Button variant="secondary" size="sm" onClick={fetchDevoluciones}>Reintentar</Button>
-      </motion.div>
-    );
-  }
+  const devolucionColumns: DataTableColumn<Devolucion>[] = [
+    {
+      key: 'tipo',
+      header: 'Tipo',
+      isTitle: true,
+      width: '110px',
+      render: (d) => (
+        <StatusBadge tone={d.productoId != null ? 'info' : 'neutral'} dot={false}>
+          {d.productoId != null ? 'Producto' : 'Servicio'}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'producto',
+      header: 'Producto',
+      mobileLabel: 'Producto',
+      render: (d) => (
+        <span style={{ fontWeight: 600 }}>{d.producto?.nombre ?? '—'}</span>
+      ),
+    },
+    {
+      key: 'cantidad',
+      header: 'Cantidad',
+      align: 'center',
+      width: '90px',
+      mobileLabel: 'Cantidad',
+      render: (d) => d.cantidad,
+    },
+    {
+      key: 'motivo',
+      header: 'Motivo',
+      mobileLabel: 'Motivo',
+      render: (d) => (
+        <span style={{ color: 'var(--text-secondary)', fontSize: '0.8125rem' }}>{d.motivo}</span>
+      ),
+    },
+    {
+      key: 'monto',
+      header: 'Monto dev.',
+      align: 'right',
+      width: '120px',
+      mobileLabel: 'Monto dev.',
+      render: (d) => (
+        <span style={{ fontWeight: 600, color: 'var(--danger)' }}>
+          {formatCurrency(d.montoDevolucion)}
+        </span>
+      ),
+    },
+    {
+      key: 'fecha',
+      header: 'Fecha',
+      width: '115px',
+      mobileLabel: 'Fecha',
+      render: (d) => formatDate(d.creadoEn || d.fecha),
+    },
+  ];
 
   return (
     <motion.div key="devoluciones" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
@@ -2508,60 +2613,41 @@ const DevolucionesTab: React.FC<{ salonId: number | null }> = ({ salonId }) => {
         })}
       </div>
 
-      {filteredDevoluciones.length === 0 ? (
-        <div className={styles.emptyState}>
-          <span className={styles.emptyIcon}>↩️</span>
-          <h3 className={styles.emptyTitle}>No hay devoluciones</h3>
-          <p className={styles.emptySubtitle}>Las devoluciones se registrarán aquí cuando sean necesarias.</p>
-        </div>
-      ) : (
-        <div className={styles.tableWrapper}>
-          <table className={styles.table}>
-            <thead className={styles.tableHead}>
-              <tr>
-                <th>Tipo</th>
-                <th>Producto</th>
-                <th>Cantidad</th>
-                <th>Motivo</th>
-                <th>Monto dev.</th>
-                <th>Fecha</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredDevoluciones.map((d, idx) => (
-                <motion.tr
-                  key={d.id}
-                  className={styles.tableRow}
-                  variants={itemVariants}
-                  initial="hidden"
-                  animate="show"
-                  transition={{ delay: idx * 0.03 }}
-                >
-                  <td data-label="Tipo">
-                    <span className={`${styles.badge} ${d.productoId != null ? styles.badgeProductos : styles.badgeServicios}`}>
-                      {d.productoId != null ? 'Producto' : 'Servicio'}
-                    </span>
-                  </td>
-                  <td data-label="Producto" style={{ fontWeight: 500 }}>{d.producto?.nombre ?? '—'}</td>
-                  <td data-label="Cantidad">{d.cantidad}</td>
-                  <td data-label="Motivo" className={styles.motivoCell} style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>{d.motivo}</td>
-                  <td data-label="Monto dev." style={{ fontWeight: 600, color: 'var(--danger)' }}>{formatCurrency(d.montoDevolucion)}</td>
-                  <td data-label="Fecha" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>{formatDate(d.creadoEn || d.fecha)}</td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* ── Pagination controls ── */}
-      <PaginationBar
-        page={devolucionPage}
-        totalPages={devolucionMeta.totalPages}
-        total={devolucionMeta.total}
-        label="registros"
-        onPrev={() => setDevolucionPage((p) => p - 1)}
-        onNext={() => setDevolucionPage((p) => p + 1)}
+      <DataTable<Devolucion>
+        ariaLabel="Devoluciones"
+        columns={devolucionColumns}
+        rows={filteredDevoluciones}
+        getRowId={(d) => d.id}
+        loading={loading}
+        error={
+          error ? (
+            <div>
+              <p style={{ color: 'var(--danger)', marginBottom: '0.75rem' }}>{error}</p>
+              <Button variant="secondary" size="sm" onClick={fetchDevoluciones}>
+                Reintentar
+              </Button>
+            </div>
+          ) : undefined
+        }
+        empty={
+          <>
+            <span className={styles.emptyIcon} aria-hidden="true">↩️</span>
+            <h3 className={styles.emptyTitle}>No hay devoluciones</h3>
+            <p className={styles.emptySubtitle}>
+              Las devoluciones se registrarán aquí cuando sean necesarias.
+            </p>
+          </>
+        }
+        footer={
+          <PaginationBar
+            page={devolucionPage}
+            totalPages={devolucionMeta.totalPages}
+            total={devolucionMeta.total}
+            label="registros"
+            onPrev={() => setDevolucionPage((p) => p - 1)}
+            onNext={() => setDevolucionPage((p) => p + 1)}
+          />
+        }
       />
 
       {/* ── Create Devolución Modal ── */}
@@ -2856,6 +2942,82 @@ const NominaTab: React.FC<{ salonId: number | null; user: IUser | null }> = ({ s
     ),
     [filteredHistorial, historialPage],
   );
+
+  const historialColumns: DataTableColumn<HistorialLiquidacion>[] = [
+    {
+      key: 'empleada',
+      header: 'Empleado',
+      isTitle: true,
+      render: (h) => (
+        <span style={{ fontWeight: 600 }}>
+          {empleadasMap.get(h.usuarioId) ?? `Empleada #${h.usuarioId}`}
+        </span>
+      ),
+    },
+    {
+      key: 'periodo',
+      header: 'Período',
+      mobileLabel: 'Período',
+      render: (h) => (
+        <span style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+          {formatDate(h.fechaDesde)} — {formatDate(h.fechaHasta)}
+        </span>
+      ),
+    },
+    {
+      key: 'comisiones',
+      header: 'Comisiones',
+      align: 'right',
+      width: '120px',
+      mobileLabel: 'Comisiones',
+      render: (h) => formatCurrency(h.totalComisiones),
+    },
+    {
+      key: 'propinas',
+      header: 'Propinas',
+      align: 'right',
+      width: '110px',
+      mobileLabel: 'Propinas',
+      render: (h) => formatCurrency(h.totalPropinas),
+    },
+    {
+      key: 'bono',
+      header: 'Bono horario',
+      align: 'right',
+      width: '120px',
+      mobileHidden: true,
+      render: (h) => formatCurrency(h.bonoHorario),
+    },
+    {
+      key: 'sueldo',
+      header: 'Sueldo fijo',
+      align: 'right',
+      width: '120px',
+      mobileHidden: true,
+      render: (h) => formatCurrency(h.sueldoFijo),
+    },
+    {
+      key: 'total',
+      header: 'Total pagado',
+      align: 'right',
+      width: '130px',
+      mobileLabel: 'Total pagado',
+      render: (h) => (
+        <span style={{ fontWeight: 700, color: 'var(--accent)' }}>
+          {formatCurrency(h.totalPagado)}
+        </span>
+      ),
+    },
+    {
+      key: 'fecha',
+      header: 'Fecha',
+      width: '115px',
+      mobileLabel: 'Fecha',
+      render: (h) => (
+        <span style={{ color: 'var(--text-secondary)' }}>{formatDate(h.creadoEn)}</span>
+      ),
+    },
+  ];
 
   const totalFiltrado = useMemo(
     () => filteredHistorial.reduce((sum, r) => sum + (r.totalPagado || 0), 0),
@@ -3483,70 +3645,32 @@ const NominaTab: React.FC<{ salonId: number | null; user: IUser | null }> = ({ s
             </div>
           )}
 
-          {/* ── Table with scroll ── */}
-          {filteredHistorial.length === 0 ? (
-            <div className={styles.emptyState}>
-              <span className={styles.emptyIcon}>📜</span>
-              <h3 className={styles.emptyTitle}>Sin resultados</h3>
-              <p className={styles.emptySubtitle}>
-                {historial.length === 0
-                  ? 'No hay liquidaciones registradas aún.'
-                  : 'No se encontraron liquidaciones con esos filtros.'}
-              </p>
-            </div>
-          ) : (
-            <div className={styles.historialScroll}>
-              <div className={styles.tableWrapper} style={{ border: 'none' }}>
-                <table className={styles.historialTable}>
-                  <thead style={{ position: 'sticky', top: 0, zIndex: 1 }}>
-                    <tr>
-                      <th>Empleada</th>
-                      <th>Período</th>
-                      <th>Comisiones</th>
-                      <th>Propinas</th>
-                      <th>Bono horario</th>
-                      <th>Sueldo fijo</th>
-                      <th>Total Pagado</th>
-                      <th>Fecha</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paginatedHistorial.map((h, idx) => (
-                      <motion.tr
-                        key={h.id}
-                        variants={itemVariants}
-                        initial="hidden"
-                        animate="show"
-                        transition={{ delay: idx * 0.03 }}
-                      >
-                        <td data-label="Empleada" style={{ fontWeight: 500 }}>
-                          {empleadasMap.get(h.usuarioId) ?? `Empleada #${h.usuarioId}`}
-                        </td>
-                        <td data-label="Período" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
-                          {formatDate(h.fechaDesde)} — {formatDate(h.fechaHasta)}
-                        </td>
-                        <td data-label="Comisiones" style={{ color: 'var(--text-secondary)' }}>{formatCurrency(h.totalComisiones)}</td>
-                        <td data-label="Propinas" style={{ color: 'var(--text-secondary)' }}>{formatCurrency(h.totalPropinas)}</td>
-                        <td data-label="Bono horario" style={{ color: 'var(--text-secondary)' }}>{formatCurrency(h.bonoHorario)}</td>
-                        <td data-label="Sueldo fijo" style={{ color: 'var(--text-secondary)' }}>{formatCurrency(h.sueldoFijo)}</td>
-                        <td data-label="Total Pagado" style={{ fontWeight: 600, color: 'var(--accent)' }}>{formatCurrency(h.totalPagado)}</td>
-                        <td data-label="Fecha" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>{formatDate(h.creadoEn)}</td>
-                      </motion.tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* ── Pagination controls ── */}
-          <PaginationBar
-            page={historialPage}
-            totalPages={historialTotalPages}
-            total={filteredHistorial.length}
-            label="registros"
-            onPrev={() => setHistorialPage((p) => p - 1)}
-            onNext={() => setHistorialPage((p) => p + 1)}
+          <DataTable<HistorialLiquidacion>
+            ariaLabel="Historial de liquidaciones"
+            columns={historialColumns}
+            rows={paginatedHistorial}
+            getRowId={(h) => String(h.id)}
+            empty={
+              <>
+                <span className={styles.emptyIcon} aria-hidden="true">📜</span>
+                <h3 className={styles.emptyTitle}>Sin resultados</h3>
+                <p className={styles.emptySubtitle}>
+                  {historial.length === 0
+                    ? 'No hay liquidaciones registradas aún.'
+                    : 'No se encontraron liquidaciones con esos filtros.'}
+                </p>
+              </>
+            }
+            footer={
+              <PaginationBar
+                page={historialPage}
+                totalPages={historialTotalPages}
+                total={filteredHistorial.length}
+                label="registros"
+                onPrev={() => setHistorialPage((p) => p - 1)}
+                onNext={() => setHistorialPage((p) => p + 1)}
+              />
+            }
           />
         </>
       )}
@@ -5472,7 +5596,9 @@ const CuentasTab: React.FC<{ salonId: number | null }> = ({ salonId }) => {
       const q = nombre.trim();
       if (q) params.nombre = q;
       const { data } = await api.get(`/salones/${salonId}/finanzas/cuentas/cobrar`, { params });
-      const payload = data?.data;
+      // The API client returns `{data,meta}` for the normalized list; the
+      // legacy `{ok,data}` shape is accepted too.
+      const payload = data?.ok ? data.data : data;
       setCobrar(Array.isArray(payload?.data) ? payload.data : []);
       setCobrarMeta(payload?.meta ?? CUENTAS_META_VACIO);
       return true;
@@ -5490,7 +5616,7 @@ const CuentasTab: React.FC<{ salonId: number | null }> = ({ salonId }) => {
       const q = nombre.trim();
       if (q) params.nombre = q;
       const { data } = await api.get(`/salones/${salonId}/finanzas/cuentas/pagar`, { params });
-      const payload = data?.data;
+      const payload = data?.ok ? data.data : data;
       const rows = Array.isArray(payload?.data) ? payload.data : [];
       setPagar(rows);
       setPagarMeta(payload?.meta ?? CUENTAS_META_VACIO);
@@ -5579,6 +5705,107 @@ const CuentasTab: React.FC<{ salonId: number | null }> = ({ salonId }) => {
     setAbonoOk(null);
     setAbonarCliente(cliente);
   };
+
+  const cobrarColumns: DataTableColumn<CuentaCobrar>[] = [
+    {
+      key: 'nombre',
+      header: 'Cliente / Préstamo',
+      isTitle: true,
+      render: (c) => <span style={{ fontWeight: 600 }}>{c.nombre}</span>,
+    },
+    {
+      key: 'tipo',
+      header: 'Tipo',
+      width: '105px',
+      mobileLabel: 'Tipo',
+      render: (c) => <CuentaTipoBadge tipo={c.tipo ?? 'CLIENTE'} />,
+    },
+    {
+      key: 'deuda',
+      header: 'Deuda total',
+      align: 'right',
+      width: '130px',
+      mobileLabel: 'Deuda total',
+      render: (c) => (
+        <span style={{ fontWeight: 700, color: 'var(--danger)' }}>
+          {formatCurrency(c.deudaTotal)}
+        </span>
+      ),
+    },
+    {
+      key: 'registros',
+      header: 'Registros',
+      align: 'center',
+      width: '95px',
+      mobileLabel: 'Registros',
+      render: (c) => c.cantidadRegistros ?? '—',
+    },
+    {
+      key: 'antiguedad',
+      header: 'Antigüedad',
+      width: '135px',
+      mobileLabel: 'Antigüedad',
+      render: (c) => (
+        <span style={{ color: 'var(--text-secondary)' }}>
+          {antiguedadLabel(c.antiguedadBucket)}
+        </span>
+      ),
+    },
+  ];
+
+  const pagarColumns: DataTableColumn<CuentaPagar>[] = [
+    {
+      key: 'nombre',
+      header: 'Empleado',
+      isTitle: true,
+      render: (e) => <span style={{ fontWeight: 600 }}>{e.nombre}</span>,
+    },
+    {
+      key: 'pendiente',
+      header: 'Pendiente',
+      align: 'right',
+      width: '140px',
+      mobileLabel: 'Pendiente',
+      render: (e) =>
+        esAlDia(e) ? (
+          <StatusBadge tone="success">Al día</StatusBadge>
+        ) : (
+          <span style={{ fontWeight: 700, color: 'var(--danger)' }}>
+            {formatCurrency(e.pendienteActual)}
+          </span>
+        ),
+    },
+    {
+      key: 'liquidado',
+      header: 'Liquidado acumulado',
+      align: 'right',
+      width: '155px',
+      mobileLabel: 'Liquidado acumulado',
+      render: (e) => (
+        <span style={{ color: 'var(--text-secondary)' }}>
+          {formatCurrency(e.liquidadoAcumulado)}
+        </span>
+      ),
+    },
+    {
+      key: 'sueldo',
+      header: 'Sueldo fijo',
+      align: 'right',
+      width: '125px',
+      mobileLabel: 'Sueldo fijo',
+      render: (e) => (
+        <span style={{ color: 'var(--text-secondary)' }}>{formatCurrency(e.sueldoFijo)}</span>
+      ),
+    },
+    {
+      key: 'comision',
+      header: 'Comisión %',
+      align: 'center',
+      width: '105px',
+      mobileLabel: 'Comisión %',
+      render: (e) => `${e.porcentajeComisionServicio}%`,
+    },
+  ];
 
   if (loading) {
     return (
@@ -5669,59 +5896,30 @@ const CuentasTab: React.FC<{ salonId: number | null }> = ({ salonId }) => {
               onChange={(e) => setCobrarSearch(e.target.value)}
             />
           </div>
-          {cobrar.length === 0 ? (
-            <div className={styles.emptyState}>
-              <span className={styles.emptyIcon}>✅</span>
-              <h3 className={styles.emptyTitle}>No hay deudas pendientes</h3>
-              <p className={styles.emptySubtitle}>
-                Las deudas de clientes y los préstamos activos aparecerán aquí.
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className={styles.tableWrapper}>
-                <table className={styles.table}>
-                  <thead className={styles.tableHead}>
-                    <tr>
-                      <th>Cliente / Préstamo</th>
-                      <th>Tipo</th>
-                      <th>Deuda total</th>
-                      <th>Registros</th>
-                      <th>Antigüedad</th>
-                      <th>Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {cobrar.map((c) => (
-                      <tr key={c.id} className={styles.tableRow}>
-                        <td data-label="Cliente / Préstamo" style={{ fontWeight: 500 }}>{c.nombre}</td>
-                        <td data-label="Tipo">
-                          <CuentaTipoBadge tipo={c.tipo ?? 'CLIENTE'} />
-                        </td>
-                        <td data-label="Deuda total" style={{ fontWeight: 600, color: 'var(--danger)' }}>
-                          {formatCurrency(c.deudaTotal)}
-                        </td>
-                        <td data-label="Registros" style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                          {c.cantidadRegistros ?? '—'}
-                        </td>
-                        <td data-label="Antigüedad" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                          {antiguedadLabel(c.antiguedadBucket)}
-                        </td>
-                        <td data-label="Acciones">
-                          {/* Solo filas CLIENTE: el abono es por registro; los préstamos
-                              tienen su propio flujo en Préstamos (read-only aquí). */}
-                          {c.tipo === 'CLIENTE' && c.registros && c.registros.length > 0 ? (
-                            <Button variant="secondary" size="sm" onClick={() => openAbonar(c)}>
-                              Cobrar/Abonar
-                            </Button>
-                          ) : null}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
+          <DataTable<CuentaCobrar>
+            ariaLabel="Cuentas por cobrar"
+            columns={cobrarColumns}
+            rows={cobrar}
+            getRowId={(c) => c.id}
+            empty={
+              <>
+                <span className={styles.emptyIcon} aria-hidden="true">✅</span>
+                <h3 className={styles.emptyTitle}>No hay deudas pendientes</h3>
+                <p className={styles.emptySubtitle}>
+                  Las deudas de clientes y los préstamos activos aparecerán aquí.
+                </p>
+              </>
+            }
+            actions={{
+              header: 'Acciones',
+              render: (c) =>
+                c.tipo === 'CLIENTE' && c.registros && c.registros.length > 0 ? (
+                  <DataTableActionButton variant="primary" onClick={() => openAbonar(c)}>
+                    Cobrar/Abonar
+                  </DataTableActionButton>
+                ) : null,
+            }}
+            footer={
               <PaginationBar
                 page={cobrarPage}
                 totalPages={cobrarMeta.totalPages}
@@ -5730,8 +5928,8 @@ const CuentasTab: React.FC<{ salonId: number | null }> = ({ salonId }) => {
                 onPrev={() => goCobrarPage(cobrarPage - 1)}
                 onNext={() => goCobrarPage(cobrarPage + 1)}
               />
-            </>
-          )}
+            }
+          />
 
           {abonarCliente && (
             <AbonarModal
@@ -5767,114 +5965,38 @@ const CuentasTab: React.FC<{ salonId: number | null }> = ({ salonId }) => {
             </div>
           ) : (
             <>
-              {/* ── Pendientes: empleadas con deuda > 0 ── */}
               <div data-testid="seccion-pendientes" style={{ marginBottom: '1.75rem' }}>
                 <h4 style={{ fontSize: '0.9rem', margin: '0 0 0.5rem', color: 'var(--text-primary)' }}>
                   Pendientes
                 </h4>
-                {pagar.some((e) => !esAlDia(e)) ? (
-                  <div className={styles.tableWrapper}>
-                    <table className={styles.table}>
-                      <thead className={styles.tableHead}>
-                        <tr>
-                          <th>Empleada</th>
-                          <th>Pendiente</th>
-                          <th>Liquidado acumulado</th>
-                          <th>Sueldo fijo</th>
-                          <th>Comisión %</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pagar
-                          .filter((e) => !esAlDia(e))
-                          .sort((a, b) => b.pendienteActual - a.pendienteActual)
-                          .map((e) => (
-                            <tr key={e.empleadaId} className={styles.tableRow}>
-                              <td data-label="Empleada" style={{ fontWeight: 500 }}>{e.nombre}</td>
-                              <td data-label="Pendiente">
-                                <span style={{ fontWeight: 600, color: 'var(--danger)' }}>
-                                  {formatCurrency(e.pendienteActual)}
-                                </span>
-                              </td>
-                              <td data-label="Liquidado acumulado" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                                {formatCurrency(e.liquidadoAcumulado)}
-                              </td>
-                              <td data-label="Sueldo fijo" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                                {formatCurrency(e.sueldoFijo)}
-                              </td>
-                              <td data-label="Comisión %" style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                                {e.porcentajeComisionServicio}%
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                    🎉 Sin pagos pendientes
-                  </p>
-                )}
+                <DataTable<CuentaPagar>
+                  ariaLabel="Pagos pendientes"
+                  columns={pagarColumns}
+                  rows={pagar.filter((e) => !esAlDia(e))}
+                  getRowId={(e) => e.empleadaId}
+                  empty={
+                    <p style={{ color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                      🎉 Sin pagos pendientes
+                    </p>
+                  }
+                />
               </div>
 
-              {/* ── Al día: liquidadas, sin deuda actual ── */}
               <div data-testid="seccion-al-dia">
                 <h4 style={{ fontSize: '0.9rem', margin: '0 0 0.5rem', color: 'var(--success)' }}>
                   ✅ Al día
                 </h4>
-                {pagar.some((e) => esAlDia(e)) ? (
-                  <div className={styles.tableWrapper}>
-                    <table className={styles.table}>
-                      <thead className={styles.tableHead}>
-                        <tr>
-                          <th>Empleada</th>
-                          <th>Pendiente</th>
-                          <th>Liquidado acumulado</th>
-                          <th>Sueldo fijo</th>
-                          <th>Comisión %</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pagar
-                          .filter((e) => esAlDia(e))
-                          .sort((a, b) => a.nombre.localeCompare(b.nombre))
-                          .map((e) => (
-                            <tr key={e.empleadaId} className={styles.tableRow}>
-                              <td data-label="Empleada" style={{ fontWeight: 500 }}>{e.nombre}</td>
-                              <td data-label="Pendiente">
-                                <span
-                                  style={{
-                                    background: 'rgba(92,186,123,0.15)',
-                                    color: 'var(--success)',
-                                    padding: '0.15rem 0.6rem',
-                                    borderRadius: '999px',
-                                    fontSize: '0.7rem',
-                                    fontWeight: 700,
-                                    whiteSpace: 'nowrap',
-                                  }}
-                                >
-                                  ✅ Al día
-                                </span>
-                              </td>
-                              <td data-label="Liquidado acumulado" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                                {formatCurrency(e.liquidadoAcumulado)}
-                              </td>
-                              <td data-label="Sueldo fijo" style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                                {formatCurrency(e.sueldoFijo)}
-                              </td>
-                              <td data-label="Comisión %" style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: '0.75rem', fontWeight: 500 }}>
-                                {e.porcentajeComisionServicio}%
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
-                    Sin empleadas al día con historial.
-                  </p>
-                )}
+                <DataTable<CuentaPagar>
+                  ariaLabel="Empleados al día"
+                  columns={pagarColumns}
+                  rows={pagar.filter((e) => esAlDia(e))}
+                  getRowId={(e) => e.empleadaId}
+                  empty={
+                    <p style={{ color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                      Sin empleadas al día con historial.
+                    </p>
+                  }
+                />
               </div>
 
               <PaginationBar

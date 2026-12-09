@@ -20,3 +20,5 @@ backups/
 # CodeGraph local index
 .codegraph/
 backups-bd/
+# Local AI runtime state
+.atl/

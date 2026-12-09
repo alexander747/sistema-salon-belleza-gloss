@@ -61,7 +61,7 @@ describe('CambiarEstadoCitaUseCase', () => {
 
       const useCase = new CambiarEstadoCitaUseCase(mocks.citaRepo as any, mocks.cajaRepo as any);
 
-      const result = await useCase.execute({ id: 1, estado: nuevo, usuarioId: 1 });
+      const result = await useCase.execute({ id: 1, salonId: 1, estado: nuevo, usuarioId: 1 });
 
       expect(mocks.citaRepo.cambiarEstado).toHaveBeenCalledWith(1, nuevo, extraData);
       expect(result.estado).toBe(nuevo);
@@ -83,7 +83,7 @@ describe('CambiarEstadoCitaUseCase', () => {
       const useCase = new CambiarEstadoCitaUseCase(mocks.citaRepo as any, mocks.cajaRepo as any);
 
       await expect(
-        useCase.execute({ id: 1, estado: EstadoCita.COMPLETADA, usuarioId: 1 }),
+        useCase.execute({ id: 1, salonId: 1, estado: EstadoCita.COMPLETADA, usuarioId: 1 }),
       ).rejects.toThrow(CajaCerradaError);
 
       // Estado intacto y nada persistido
@@ -102,7 +102,7 @@ describe('CambiarEstadoCitaUseCase', () => {
 
       const useCase = new CambiarEstadoCitaUseCase(mocks.citaRepo as any, mocks.cajaRepo as any);
 
-      await useCase.execute({ id: 1, estado: EstadoCita.COMPLETADA, usuarioId: 1 });
+      await useCase.execute({ id: 1, salonId: 1, estado: EstadoCita.COMPLETADA, usuarioId: 1 });
 
       expect(mocks.cajaRepo.findAbiertaBySalonYFecha).toHaveBeenCalledWith(1, '2026-08-16');
     });
@@ -115,7 +115,7 @@ describe('CambiarEstadoCitaUseCase', () => {
 
       const useCase = new CambiarEstadoCitaUseCase(mocks.citaRepo as any, mocks.cajaRepo as any);
 
-      const result = await useCase.execute({ id: 1, estado: EstadoCita.CANCELADA, usuarioId: 1 });
+      const result = await useCase.execute({ id: 1, salonId: 1, estado: EstadoCita.CANCELADA, usuarioId: 1 });
 
       expect(result.estado).toBe(EstadoCita.CANCELADA);
       expect(mocks.cajaRepo.findAbiertaBySalonYFecha).not.toHaveBeenCalled();
@@ -130,7 +130,7 @@ describe('CambiarEstadoCitaUseCase', () => {
       const useCase = new CambiarEstadoCitaUseCase(mocks.citaRepo as any, mocks.cajaRepo as any);
 
       await expect(
-        useCase.execute({ id: 1, estado: EstadoCita.PENDIENTE }),
+        useCase.execute({ id: 1, salonId: 1, estado: EstadoCita.PENDIENTE }),
       ).rejects.toThrow(UnprocessableEntityError);
     });
 
@@ -141,7 +141,7 @@ describe('CambiarEstadoCitaUseCase', () => {
       const useCase = new CambiarEstadoCitaUseCase(mocks.citaRepo as any, mocks.cajaRepo as any);
 
       await expect(
-        useCase.execute({ id: 1, estado: EstadoCita.CONFIRMADA }),
+        useCase.execute({ id: 1, salonId: 1, estado: EstadoCita.CONFIRMADA }),
       ).rejects.toThrow(UnprocessableEntityError);
     });
 
@@ -152,7 +152,7 @@ describe('CambiarEstadoCitaUseCase', () => {
       const useCase = new CambiarEstadoCitaUseCase(mocks.citaRepo as any, mocks.cajaRepo as any);
 
       await expect(
-        useCase.execute({ id: 1, estado: EstadoCita.PENDIENTE }),
+        useCase.execute({ id: 1, salonId: 1, estado: EstadoCita.PENDIENTE }),
       ).rejects.toThrow(UnprocessableEntityError);
     });
 
@@ -163,7 +163,7 @@ describe('CambiarEstadoCitaUseCase', () => {
       const useCase = new CambiarEstadoCitaUseCase(mocks.citaRepo as any, mocks.cajaRepo as any);
 
       await expect(
-        useCase.execute({ id: 1, estado: EstadoCita.CANCELADA }),
+        useCase.execute({ id: 1, salonId: 1, estado: EstadoCita.CANCELADA }),
       ).rejects.toThrow(UnprocessableEntityError);
     });
   });
@@ -176,8 +176,20 @@ describe('CambiarEstadoCitaUseCase', () => {
       const useCase = new CambiarEstadoCitaUseCase(mocks.citaRepo as any, mocks.cajaRepo as any);
 
       await expect(
-        useCase.execute({ id: 999, estado: EstadoCita.CONFIRMADA }),
+        useCase.execute({ id: 999, salonId: 1, estado: EstadoCita.CONFIRMADA }),
       ).rejects.toThrow(NotFoundError);
+    });
+
+    it('should reject a cita that belongs to another salon (404, no writes)', async () => {
+      const mocks = createMocks();
+      mocks.citaRepo.findById.mockResolvedValue(makeMockCita(EstadoCita.PENDIENTE, { salonId: 2 }));
+
+      const useCase = new CambiarEstadoCitaUseCase(mocks.citaRepo as any, mocks.cajaRepo as any);
+
+      await expect(
+        useCase.execute({ id: 1, salonId: 1, estado: EstadoCita.CONFIRMADA }),
+      ).rejects.toThrow(NotFoundError);
+      expect(mocks.citaRepo.cambiarEstado).not.toHaveBeenCalled();
     });
   });
 });

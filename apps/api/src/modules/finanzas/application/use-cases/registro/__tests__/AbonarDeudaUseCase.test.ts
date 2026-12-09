@@ -253,4 +253,103 @@ describe('AbonarDeudaUseCase', () => {
     expect(mockCajaRepo.findAbiertaBySalonYFecha).not.toHaveBeenCalled();
     expect(mockPagoRepo.create).not.toHaveBeenCalled();
   });
+
+  describe('Σ pagos vs valorFinal (anti-forgery en abonos)', () => {
+    it('400 cuando Σ pagos + abono supera el valorFinal (montoPendiente puede estar desfasado)', async () => {
+      // Registro de 100.000 con 70.000 ya cobrados: el pendiente real es 30.000,
+      // pero la columna dice 40.000. El guard de `montoPendiente` deja pasar el
+      // abono; el acumulado contra `valorFinal` debe frenarlo igual.
+      mockRegistroRepo.findById.mockResolvedValue(
+        makeRegistro({
+          valorFinal: 100000,
+          montoPendiente: 40000,
+          pagos: [{ id: 1, monto: 70000, metodoPago: 'EFECTIVO', referencia: null, creadoEn: new Date() }],
+        }),
+      );
+
+      await expect(
+        useCase.execute({ salonId: 1, registroId: 5, monto: 35000, metodoPago: 'EFECTIVO' }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: 'El total de los pagos (105000) no puede superar el total de la venta (100000)',
+      });
+
+      expect(mockPagoRepo.create).not.toHaveBeenCalled();
+      expect(mockRegistroRepo.update).not.toHaveBeenCalled();
+      // El error dentro de la transacción → rollback, nunca commit
+      const qr = mockQrRefs[mockQrRefs.length - 1] as { commitTransaction: ReturnType<typeof vi.fn> };
+      expect(qr.commitTransaction).not.toHaveBeenCalled();
+    });
+
+    it('acepta el abono que deja Σ pagos EXACTAMENTE igual al valorFinal', async () => {
+      const registro = makeRegistro({
+        valorFinal: 100000,
+        montoPendiente: 30000,
+        pagos: [{ id: 1, monto: 70000, metodoPago: 'EFECTIVO', referencia: null, creadoEn: new Date() }],
+      });
+      mockRegistroRepo.findById.mockResolvedValueOnce(registro).mockResolvedValueOnce({
+        ...registro,
+        montoPendiente: 0,
+        pagos: [
+          { id: 1, monto: 70000, metodoPago: 'EFECTIVO', referencia: null, creadoEn: new Date() },
+          { id: 2, monto: 30000, metodoPago: 'EFECTIVO', referencia: null, creadoEn: new Date() },
+        ],
+      });
+      mockRegistroRepo.update.mockResolvedValue({ ...registro, montoPendiente: 0 });
+      mockClienteRepo.findBySalonAndId.mockResolvedValue({ id: 1, deudaTotal: 30000 });
+      mockPagoRepo.create.mockResolvedValue({ id: 2 });
+
+      const result = await useCase.execute({
+        salonId: 1,
+        registroId: 5,
+        monto: 30000,
+        metodoPago: 'EFECTIVO',
+      });
+
+      expect(mockPagoRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ monto: 30000, cajaId: 7 }),
+        expect.anything(),
+      );
+      expect(result.montoPendiente).toBe(0);
+    });
+
+    it('tolera 0.01 de redondeo al acumular pagos', async () => {
+      mockRegistroRepo.findById
+        .mockResolvedValueOnce(
+          makeRegistro({
+            valorFinal: 100000,
+            // Columna desfasada por redondeo: el acumulado queda en 100.000,01.
+            montoPendiente: 0.01,
+            pagos: [{ id: 1, monto: 100000, metodoPago: 'EFECTIVO', referencia: null, creadoEn: new Date() }],
+          }),
+        )
+        .mockResolvedValueOnce(makeRegistro({ valorFinal: 100000, montoPendiente: 0, pagos: [] }));
+      mockRegistroRepo.update.mockResolvedValue(makeRegistro({ montoPendiente: 0 }));
+      mockClienteRepo.findBySalonAndId.mockResolvedValue({ id: 1, deudaTotal: 0 });
+      mockPagoRepo.create.mockResolvedValue({ id: 2 });
+
+      await useCase.execute({ salonId: 1, registroId: 5, monto: 0.01, metodoPago: 'EFECTIVO' });
+
+      expect(mockPagoRepo.create).toHaveBeenCalled();
+    });
+
+    // PRESERVE: filas legacy sin `valorFinal` (default 0) no se pueden validar
+    // contra el total → el abono sigue funcionando como antes.
+    it('no bloquea el abono de un registro legacy con valorFinal 0', async () => {
+      const registro = makeRegistro({ valorFinal: 0, montoPendiente: 40000, pagos: [] });
+      mockRegistroRepo.findById
+        .mockResolvedValueOnce(registro)
+        .mockResolvedValueOnce({ ...registro, montoPendiente: 0 });
+      mockRegistroRepo.update.mockResolvedValue({ ...registro, montoPendiente: 0 });
+      mockClienteRepo.findBySalonAndId.mockResolvedValue({ id: 1, deudaTotal: 40000 });
+      mockPagoRepo.create.mockResolvedValue({ id: 99 });
+
+      await useCase.execute({ salonId: 1, registroId: 5, monto: 40000, metodoPago: 'EFECTIVO' });
+
+      expect(mockPagoRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ monto: 40000 }),
+        expect.anything(),
+      );
+    });
+  });
 });

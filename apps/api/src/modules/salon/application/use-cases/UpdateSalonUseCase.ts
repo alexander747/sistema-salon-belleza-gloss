@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import { injectable, inject } from 'tsyringe';
 import { Rol } from '@pos-final/types';
 import { AppDataSource } from '../../../../shared/database';
-import { NotFoundError } from '../../../../shared/errors';
+import { ConflictError, NotFoundError } from '../../../../shared/errors';
 import { UsuarioEntity } from '../../../../infrastructure/persistence/entities/UsuarioEntity';
 import type { ISalonRepository } from '../../domain/ports/ISalonRepository';
 import type { SalonOutput } from '../dto/SalonDto';
@@ -19,6 +19,7 @@ export interface UpdateSalonInput {
   logoUrl?: string | null;
   colorPrimario?: string | null;
   colorSecundario?: string | null;
+  colorDominante?: string | null;
   tema?: string | null;
   horasCancelacion?: number;
   ownerPassword?: string;
@@ -43,6 +44,13 @@ export class UpdateSalonUseCase {
     const usuarioRepo = AppDataSource.getRepository(UsuarioEntity);
     const duena = await usuarioRepo.findOneBy({ salonId: id, rol: Rol.DUEÑA });
     if (duena) {
+      // Changing the owner email must not steal another user's identity.
+      if (data.ownerEmail && data.ownerEmail !== duena.email) {
+        const existingEmail = await usuarioRepo.findOneBy({ email: data.ownerEmail });
+        if (existingEmail && existingEmail.id !== duena.id) {
+          throw new ConflictError(`Ya existe un usuario con el email ${data.ownerEmail}`);
+        }
+      }
       if (data.ownerPassword) {
         duena.passwordHash = await bcrypt.hash(data.ownerPassword, 12);
       }
@@ -58,9 +66,26 @@ export class UpdateSalonUseCase {
       await usuarioRepo.save(duena);
     }
 
-    // Remove owner fields from salon update data
-    const { ownerPassword: _, ownerNombre: __, ownerEmail: ___, ownerWhatsApp: ____, ...salonData } = data;
-    const updated = await this.salonRepo.update(id, salonData as Partial<SalonEntity>);
+    // Remove owner fields and undefined keys. Passing `{ key: undefined }` to
+    // TypeORM would either set defaults or throw "update values missing"; a
+    // settings form sends a partial payload, so only real changes are applied.
+    const ownerKeys = new Set(['ownerPassword', 'ownerNombre', 'ownerEmail', 'ownerWhatsApp']);
+    const salonData = Object.fromEntries(
+      Object.entries(data).filter(
+        ([key, value]) => value !== undefined && !ownerKeys.has(key),
+      ),
+    ) as Partial<SalonEntity>;
+
+    let updated: SalonEntity | null = existing;
+    if (Object.keys(salonData).length > 0) {
+      updated = await this.salonRepo.update(id, salonData);
+      if (!updated) {
+        throw new NotFoundError(`Salón con id ${id} no encontrado después de actualizar`);
+      }
+    } else if (duena) {
+      // Owner-only update: reload so the response reflects the new dueña data.
+      updated = (await this.salonRepo.findById(id)) ?? existing;
+    }
     if (!updated) {
       throw new NotFoundError(`Salón con id ${id} no encontrado después de actualizar`);
     }
@@ -79,6 +104,7 @@ export class UpdateSalonUseCase {
       logoUrl: updated.logoUrl ?? null,
       colorPrimario: updated.colorPrimario ?? null,
       colorSecundario: updated.colorSecundario ?? null,
+      colorDominante: updated.colorDominante ?? null,
       tema: updated.tema ?? null,
       horasCancelacion: updated.horasCancelacion,
       creadoEn: updated.creadoEn,

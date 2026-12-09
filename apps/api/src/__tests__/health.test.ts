@@ -16,6 +16,10 @@ vi.mock('../modules/salon/presentation/routes/superadmin.routes.js', () => ({
   superadminRouter: express.Router(),
 }));
 
+vi.mock('../modules/salon/presentation/routes/salonSettings.routes.js', () => ({
+  salonSettingsRouter: express.Router(),
+}));
+
 vi.mock('../modules/catalogo/presentation/routes/catalogo.routes.js', () => ({
   catalogoRouter: express.Router(),
 }));

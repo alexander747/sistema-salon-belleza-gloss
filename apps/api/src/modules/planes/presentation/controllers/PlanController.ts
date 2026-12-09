@@ -25,7 +25,8 @@ export class PlanController {
     const id = parseInt(req.params.id, 10);
     const plan = await this.getUseCase.execute(id);
     if (!plan) {
-      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Plan no encontrado' } });
+      res.locals.apiMessage = 'Plan no encontrado';
+      res.status(404).json(null);
       return;
     }
     res.json(plan);
@@ -40,7 +41,8 @@ export class PlanController {
     const id = parseInt(req.params.id, 10);
     const plan = await this.updateUseCase.execute(id, req.body);
     if (!plan) {
-      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Plan no encontrado' } });
+      res.locals.apiMessage = 'Plan no encontrado';
+      res.status(404).json(null);
       return;
     }
     res.json(plan);
@@ -50,9 +52,10 @@ export class PlanController {
     const id = parseInt(req.params.id, 10);
     const deleted = await this.deleteUseCase.execute(id);
     if (!deleted) {
-      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Plan no encontrado' } });
+      res.locals.apiMessage = 'Plan no encontrado';
+      res.status(404).json(null);
       return;
     }
-    res.status(204).send();
+    res.status(200).json(null);
   };
 }

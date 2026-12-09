@@ -37,6 +37,7 @@ import {
   ChevronLeft,
   ChevronRight,
   AccessTime,
+  Settings,
   Menu as MenuIcon,
 } from '@mui/icons-material';
 import { useThemeMode } from '../context/ThemeContext';
@@ -82,6 +83,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Finanzas', href: '/finanzas', icon: <AttachMoney /> },
   { label: 'Préstamos', href: '/prestamos', icon: <AccountBalanceWallet /> },
   { label: 'Horarios', href: '/horarios', icon: <AccessTime /> },
+  { label: 'Ajustes', href: '/ajustes', icon: <Settings /> },
 ];
 
 /** Ítems de navegación visibles para el rol del usuario (matriz de roles). */
@@ -94,6 +96,7 @@ function navItemsForRol(rol: number | null | undefined) {
 interface SidebarContentProps {
   collapsed: boolean;
   salonName?: string;
+  salonLogoUrl?: string | null;
   visibleNavItems: NavItem[];
   /** En móvil el bloque de usuario vive acá (el header queda limpio). */
   showUser: boolean;
@@ -106,6 +109,7 @@ interface SidebarContentProps {
 const SidebarContent: React.FC<SidebarContentProps> = ({
   collapsed,
   salonName,
+  salonLogoUrl,
   visibleNavItems,
   showUser,
   userName,
@@ -127,7 +131,7 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
           px: collapsed ? 1 : 2,
           minHeight: 44,
           bgcolor: isActive ? 'primary.main' : 'transparent',
-          color: isActive ? '#000' : 'text.secondary',
+          color: isActive ? 'primary.contrastText' : 'text.secondary',
           '&:hover': {
             bgcolor: isActive ? 'primary.dark' : 'action.hover',
           },
@@ -135,7 +139,7 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
       >
         <ListItemIcon
           sx={{
-            color: isActive ? '#000' : 'text.secondary',
+            color: isActive ? 'primary.contrastText' : 'text.secondary',
             minWidth: collapsed ? 0 : 40,
             justifyContent: 'center',
           }}
@@ -181,18 +185,33 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
           minHeight: 64,
         }}
       >
-        {collapsed ? (
-          <Typography
-            variant="h6"
+        {salonLogoUrl ? (
+          <Box
+            component="img"
+            src={salonLogoUrl}
+            alt={salonName ? `Logo de ${salonName}` : 'Logo del salón'}
             sx={{
-              fontFamily: '"Playfair Display", serif',
-              color: 'primary.main',
+              width: 36,
+              height: 36,
+              borderRadius: 1.5,
+              objectFit: 'contain',
+              flexShrink: 0,
+            }}
+          />
+        ) : (
+          <Avatar
+            sx={{
+              bgcolor: 'primary.main',
+              color: 'primary.contrastText',
+              width: 36,
+              height: 36,
               fontWeight: 700,
             }}
           >
             {salonName?.charAt(0)?.toUpperCase() || 'S'}
-          </Typography>
-        ) : (
+          </Avatar>
+        )}
+        {!collapsed && (
           <Typography
             variant="h6"
             sx={{
@@ -224,7 +243,7 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
             borderColor: 'divider',
           }}
         >
-          <Avatar sx={{ bgcolor: 'primary.main', color: '#000', fontWeight: 700 }}>
+          <Avatar sx={{ bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700 }}>
             {userName?.charAt(0)?.toUpperCase() || 'D'}
           </Avatar>
           <Box sx={{ minWidth: 0 }}>
@@ -265,7 +284,7 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
               onClick={() => onNavigate('/agenda')}
               sx={{
                 bgcolor: 'primary.main',
-                color: '#000',
+                color: 'primary.contrastText',
                 borderRadius: 2,
                 '&:hover': { bgcolor: 'primary.dark' },
               }}
@@ -279,7 +298,7 @@ const SidebarContent: React.FC<SidebarContentProps> = ({
             sx={{
               borderRadius: 3,
               bgcolor: 'primary.main',
-              color: '#000',
+              color: 'primary.contrastText',
               justifyContent: 'center',
               '&:hover': { bgcolor: 'primary.dark' },
             }}
@@ -388,7 +407,16 @@ const LuxeLayout: React.FC<LuxeLayoutProps> = ({ user, onLogout, loading }) => {
   }
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
+    <Box
+      sx={{
+        display: 'flex',
+        minHeight: '100vh',
+        bgcolor: 'background.default',
+        backgroundImage:
+          'linear-gradient(160deg, var(--brand-dominant-soft, transparent) 0%, transparent 55%)',
+        backgroundAttachment: 'fixed',
+      }}
+    >
       {/* ── Sidebar: temporal < md (hamburger), permanente ≥ md ── */}
       <Drawer
         variant={isMobile ? 'temporary' : 'permanent'}
@@ -417,6 +445,7 @@ const LuxeLayout: React.FC<LuxeLayoutProps> = ({ user, onLogout, loading }) => {
         <SidebarContent
           collapsed={isCollapsed}
           salonName={salonName}
+          salonLogoUrl={user?.salon?.logoUrl}
           visibleNavItems={visibleNavItems}
           showUser={isMobile}
           userName={user?.nombre}
@@ -434,6 +463,9 @@ const LuxeLayout: React.FC<LuxeLayoutProps> = ({ user, onLogout, loading }) => {
           elevation={0}
           sx={{
             bgcolor: 'background.default',
+            // AppBar defaults to color="primary", which would inherit the
+            // primary contrast text (white) over our light default background.
+            color: 'text.primary',
             borderBottom: '1px solid',
             borderColor: 'divider',
           }}
@@ -491,7 +523,7 @@ const LuxeLayout: React.FC<LuxeLayoutProps> = ({ user, onLogout, loading }) => {
                   </Typography>
                 </Box>
                 <Avatar
-                  sx={{ bgcolor: 'primary.main', color: '#000', fontWeight: 700 }}
+                  sx={{ bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 700 }}
                 >
                   {user?.nombre?.charAt(0)?.toUpperCase() || 'D'}
                 </Avatar>

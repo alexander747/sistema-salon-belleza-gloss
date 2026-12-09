@@ -2,6 +2,22 @@ import { describe, it, expect } from 'vitest';
 import { extractApiErrorMessage } from './apiErrors';
 
 describe('extractApiErrorMessage', () => {
+  it('prefiere el message del sobre estándar {success,message,data}', () => {
+    const err = {
+      response: {
+        status: 400,
+        data: {
+          success: false,
+          message: 'El nombre es requerido',
+          data: null,
+          pagination: null,
+          error: { code: 'VALIDATION_ERROR', message: 'Datos inválidos' },
+        },
+      },
+    };
+    expect(extractApiErrorMessage(err, 'fallback')).toBe('El nombre es requerido');
+  });
+
   it('extrae error.message de la respuesta axios (contrato backend: { error: { message } })', () => {
     const err = {
       response: {
@@ -10,6 +26,23 @@ describe('extractApiErrorMessage', () => {
       },
     };
     expect(extractApiErrorMessage(err, 'fallback')).toBe('Conflicto con cita existente');
+  });
+
+  it('muestra el primer detalle de validación en lugar del genérico', () => {
+    const err = {
+      response: {
+        status: 400,
+        data: {
+          message: 'Datos inválidos',
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Datos inválidos',
+            details: { nombre: ['El nombre es requerido'], telefono: ['Inválido'] },
+          },
+        },
+      },
+    };
+    expect(extractApiErrorMessage(err, 'fallback')).toBe('El nombre es requerido');
   });
 
   it('cae a response.data.message cuando no hay error.message', () => {

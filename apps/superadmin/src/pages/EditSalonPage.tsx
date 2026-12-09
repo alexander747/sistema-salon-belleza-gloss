@@ -14,6 +14,10 @@ const sidebarItems: SidebarItem[] = [
 
 const formFieldBaseDelay = 0.08;
 
+/** `salones.plan` is an enum with only these values (the legacy FAMILIAR row
+ *  in `planes` cannot be assigned). Showing it would produce a 400. */
+const ASSIGNABLE_PLANS = ['BASIC', 'PREMIUM'] as const;
+
 const dividerVariants = {
   hidden: { scaleX: 0 },
   show: {
@@ -137,6 +141,7 @@ const EditSalonPage: React.FC = () => {
   const handleLogout = () => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
+    localStorage.removeItem('xSalonId');
     navigate('/login');
   };
 
@@ -576,7 +581,7 @@ const EditSalonPage: React.FC = () => {
                               fontSize: '0.875rem',
                             }}
                           >
-                            {planes.map((p) => (
+                            {planes.filter((p) => ASSIGNABLE_PLANS.includes(p.nombre as (typeof ASSIGNABLE_PLANS)[number])).map((p) => (
                               <option key={p.id} value={p.nombre}>{p.nombre}</option>
                             ))}
                           </select>

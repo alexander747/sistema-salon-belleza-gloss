@@ -8,5 +8,6 @@ export type {
   PaginatedResponse,
   ErrorResponse,
   ErrorDetail,
+  ApiPagination,
   BitacoraEntry,
 } from './common.js';

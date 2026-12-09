@@ -989,6 +989,9 @@ describe('CreateRegistroUseCase', () => {
         totalServicios: 0, // forged/absent → server recomputes from the lines
         totalProductos: 0,
         propina: 0,
+        // Payment matches the server-derived total (40.000): this test is about
+        // quantity expansion, so the payment must not trip the anti-forgery guard.
+        pagos: [{ monto: 40000, metodoPago: 'EFECTIVO' as const }],
         serviciosItems: [
           { servicioId: 1, nombreServicio: 'Pies', precioServicio: 20000, cantidad: 2 },
         ],
@@ -1693,6 +1696,196 @@ describe('CreateRegistroUseCase', () => {
         }),
       );
       expect(filasProducto()).toHaveLength(2);
+    });
+  });
+
+  describe('pagos vs valorFinal (anti-forgery: nunca se cobra más que la venta)', () => {
+    // Real ComisionService: the debt/fiado money must be exercised end-to-end,
+    // never stubbed — a mocked `calcularMontoPendiente` could hide the clamp that
+    // this guard is about.
+    const comisionService = new ComisionService();
+
+    const buildUseCase = () =>
+      new CreateRegistroUseCase(
+        mockRegistroRepo as never,
+        mockPagoRepo as never,
+        mockDivisionRepo as never,
+        mockClienteRepo as never,
+        mockUsuarioRepo as never,
+        comisionService,
+        mockProductoRepo as never,
+        mockCajaRepo as never,
+        mockServicioRepo as never,
+        costoInsumoService,
+      );
+
+    const setup = () => {
+      mockClienteRepo.findBySalonAndId.mockResolvedValue({ id: 1, totalServicios: 5, deudaTotal: 0 });
+      mockUsuarioRepo.findBySalonAndId.mockResolvedValue({ id: 2, porcentajeComisionServicio: '50' });
+      mockRegistroRepo.create.mockResolvedValue({ id: 1 });
+      // The DTO is built from what was persisted, so result assertions reflect
+      // the stored money instead of a stubbed summary.
+      mockRegistroRepo.findById.mockImplementation(async () => ({
+        id: 1,
+        pagos: [],
+        divisiones: [],
+        creadoEn: new Date(),
+        actualizadoEn: new Date(),
+        ...(mockRegistroRepo.create.mock.calls[0]?.[0] ?? {}),
+      }));
+    };
+
+    /** 80.000 sale with no service lines, no products and no tip → valorFinal = 80.000. */
+    const venta80000 = (pagos: Array<{ monto: number; metodoPago: 'EFECTIVO' | 'TARJETA' }>) => ({
+      ...validInput,
+      totalServicios: 80000,
+      totalProductos: 0,
+      propina: 0,
+      pagos,
+    });
+
+    it('rechaza con 400 un pago MAYOR al valorFinal y no persiste nada', async () => {
+      setup();
+      const transaccionesAntes = mockQrRefs.length;
+
+      await expect(
+        buildUseCase().execute(venta80000([{ monto: 999999, metodoPago: 'EFECTIVO' }])),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: 'El total de los pagos (999999) no puede superar el total de la venta (80000)',
+      });
+
+      // Nada persistido: ni registro, ni pagos, ni deuda del cliente — y ni
+      // siquiera se abrió la transacción (el guard corre antes de las escrituras).
+      expect(mockRegistroRepo.create).not.toHaveBeenCalled();
+      expect(mockPagoRepo.bulkCreate).not.toHaveBeenCalled();
+      expect(mockRepoUpdate).not.toHaveBeenCalled();
+      expect(mockQrRefs).toHaveLength(transaccionesAntes);
+    });
+
+    it('rechaza la SUMA de varios pagos que en conjunto exceden el valorFinal', async () => {
+      setup();
+
+      await expect(
+        buildUseCase().execute(
+          venta80000([
+            { monto: 50000, metodoPago: 'EFECTIVO' },
+            { monto: 40000, metodoPago: 'TARJETA' },
+          ]),
+        ),
+      ).rejects.toMatchObject({ statusCode: 400 });
+
+      expect(mockRegistroRepo.create).not.toHaveBeenCalled();
+      expect(mockPagoRepo.bulkCreate).not.toHaveBeenCalled();
+    });
+
+    it('valida contra el valorFinal AJUSTADO (override "Ajustar valor total"), no contra la lista', async () => {
+      setup();
+
+      // Lista 80.000 ajustada a 60.000: un pago de 70.000 cabe en la lista pero
+      // excede lo que realmente se cobra → 400.
+      await expect(
+        buildUseCase().execute({
+          ...venta80000([{ monto: 70000, metodoPago: 'EFECTIVO' }]),
+          montoTotal: 60000,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: 'El total de los pagos (70000) no puede superar el total de la venta (60000)',
+      });
+
+      expect(mockRegistroRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('acepta un pago EXACTAMENTE igual al valorFinal (venta con pago completo)', async () => {
+      setup();
+
+      const result = await buildUseCase().execute(
+        venta80000([{ monto: 80000, metodoPago: 'EFECTIVO' }]),
+      );
+
+      expect(mockRegistroRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ valorFinal: 80000, montoPendiente: 0, montoFiado: 0 }),
+        expect.anything(),
+      );
+      expect(mockPagoRepo.bulkCreate).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.objectContaining({ monto: 80000 })]),
+        expect.anything(),
+      );
+      expect(result.id).toBe(1);
+    });
+
+    it('tolera un exceso de 0.01 (tolerancia de redondeo) y persiste la venta', async () => {
+      setup();
+
+      await buildUseCase().execute(venta80000([{ monto: 80000.01, metodoPago: 'EFECTIVO' }]));
+
+      expect(mockRegistroRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ valorFinal: 80000 }),
+        expect.anything(),
+      );
+    });
+
+    it('rechaza un exceso de 0.02 (por encima de la tolerancia de redondeo)', async () => {
+      setup();
+
+      await expect(
+        buildUseCase().execute(venta80000([{ monto: 80000.02, metodoPago: 'EFECTIVO' }])),
+      ).rejects.toMatchObject({ statusCode: 400 });
+
+      expect(mockRegistroRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un pago NEGATIVO y no persiste nada', async () => {
+      setup();
+
+      await expect(
+        buildUseCase().execute(venta80000([{ monto: -1000, metodoPago: 'EFECTIVO' }])),
+      ).rejects.toMatchObject({ statusCode: 400 });
+
+      expect(mockRegistroRepo.create).not.toHaveBeenCalled();
+      expect(mockPagoRepo.bulkCreate).not.toHaveBeenCalled();
+    });
+
+    // PRESERVE: "monto 0" es cómo el POS envía "no cobré nada" (fiado total).
+    // Rechazarlo rompería la venta fiada, así que 0 sigue siendo válido.
+    it('conserva el pago en 0 (venta totalmente fiada) tal como lo envía el POS', async () => {
+      setup();
+
+      await buildUseCase().execute(venta80000([{ monto: 0, metodoPago: 'EFECTIVO' }]));
+
+      expect(mockRegistroRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ valorFinal: 80000, montoPendiente: 80000, montoFiado: 80000 }),
+        expect.anything(),
+      );
+      expect(mockPagoRepo.bulkCreate).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.objectContaining({ monto: 0, cajaId: 5 })]),
+        expect.anything(),
+      );
+    });
+
+    // PRESERVE: fiado (sin pagos) y pago parcial mantienen exactamente su monto.
+    it('conserva el fiado total cuando no se envía ningún pago', async () => {
+      setup();
+
+      await buildUseCase().execute(venta80000([]));
+
+      expect(mockRegistroRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ valorFinal: 80000, montoPendiente: 80000, montoFiado: 80000 }),
+        expect.anything(),
+      );
+      expect(mockPagoRepo.bulkCreate).not.toHaveBeenCalled();
+    });
+
+    it('conserva el pago parcial: montoPendiente = valorFinal − pagado', async () => {
+      setup();
+
+      await buildUseCase().execute(venta80000([{ monto: 30000, metodoPago: 'EFECTIVO' }]));
+
+      expect(mockRegistroRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ valorFinal: 80000, montoPendiente: 50000, montoFiado: 50000 }),
+        expect.anything(),
+      );
     });
   });
 });

@@ -113,6 +113,7 @@ services:
     command: npm run dev -- --host
     environment:
       - VITE_API_URL=/api
+      - VITE_API_PROXY=http://api:3001
     depends_on:
       - api
     networks:
@@ -135,6 +136,7 @@ services:
     command: npm run dev -- --host
     environment:
       - VITE_API_URL=/api
+      - VITE_API_PROXY=http://api:3001
     depends_on:
       - api
     networks:

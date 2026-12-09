@@ -6,6 +6,8 @@ import type { ISalon, Plan } from '@pos-final/types';
 import type { SidebarItem } from '@pos-final/ui';
 import api from '../services/api.js';
 
+const ASSIGNABLE_PLANS = ['BASIC', 'PREMIUM'] as const;
+
 const sidebarItems: SidebarItem[] = [
   { label: 'Inicio', href: '/', icon: '🏠' },
   { label: 'Salones', href: '/salones', icon: '🏪' },
@@ -46,6 +48,7 @@ const SalonListPage: React.FC = () => {
   const handleLogout = () => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
+    localStorage.removeItem('xSalonId');
     navigate('/login');
   };
 
@@ -211,7 +214,7 @@ const SalonListPage: React.FC = () => {
               }}
             >
               <option value={currentPlan}>{currentPlan}</option>
-              {planes.filter((p) => p.nombre !== currentPlan).map((p) => (
+              {planes.filter((p) => p.nombre !== currentPlan && ASSIGNABLE_PLANS.includes(p.nombre as (typeof ASSIGNABLE_PLANS)[number])).map((p) => (
                 <option key={p.id} value={p.nombre}>{p.nombre}</option>
               ))}
             </select>

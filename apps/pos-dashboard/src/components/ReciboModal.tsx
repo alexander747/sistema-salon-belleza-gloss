@@ -73,6 +73,13 @@ const ReciboModal: React.FC<ReciboModalProps> = ({ open, onClose, salon, recibo 
         <div className={styles.printArea}>
           {/* Header */}
           <div className={styles.header}>
+            {salon?.logoUrl && (
+              <img
+                src={salon.logoUrl}
+                alt=""
+                style={{ maxHeight: 56, maxWidth: 140, objectFit: 'contain', margin: '0 auto 8px', display: 'block' }}
+              />
+            )}
             {salonNombre && <div className={styles.salonNombre}>{salonNombre}</div>}
             <div className={styles.titulo}>Recibo de venta</div>
             <div className={styles.metaRow}>

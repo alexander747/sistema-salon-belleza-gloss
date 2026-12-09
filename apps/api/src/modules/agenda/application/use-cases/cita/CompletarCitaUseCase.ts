@@ -6,7 +6,8 @@ import { verificarCajaAbierta } from '../../../../finanzas/application/services/
 import { CitaDTO } from '../../dtos/CitaDTO';
 import { cambiarEstado } from '../../../domain/state-machine';
 import { EstadoCita } from '../../../../../infrastructure/persistence/entities/CitaEntity';
-import { NotFoundError, UnprocessableEntityError } from '../../../../../shared/errors';
+import { assertSalonResource } from '../../../../../shared/tenant';
+import { UnprocessableEntityError } from '../../../../../shared/errors';
 import { getColombiaDateString } from '../../../../../shared/colombia-date';
 import {
   CreateRegistroUseCase,
@@ -17,6 +18,7 @@ import { AppDataSource } from '../../../../../shared/database';
 
 export interface CompletarCitaInput {
   id: number;
+  salonId: number;
   usuarioId?: number;
   registro?: CreateRegistroInputConCita;
 }
@@ -32,10 +34,11 @@ export class CompletarCitaUseCase {
   ) {}
 
   async execute(input: CompletarCitaInput): Promise<CompletarCitaResult> {
-    const cita = await this.citaRepo.findById(input.id);
-    if (!cita) {
-      throw new NotFoundError('Cita no encontrada');
-    }
+    const cita = assertSalonResource(
+      await this.citaRepo.findById(input.id),
+      input.salonId,
+      'Cita no encontrada',
+    );
 
     // Regla de oro: no se completa una cita (venta) sin caja abierta.
     // La caja se resuelve por la FECHA DE NEGOCIO del registro a crear:

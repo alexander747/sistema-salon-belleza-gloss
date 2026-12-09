@@ -4,6 +4,7 @@ import { Rol } from '@pos-final/types';
 import type { IUsuarioRepository } from '../../domain/ports/IUsuarioRepository';
 import type { ITokenService } from '../../domain/ports/ITokenService';
 import type { ISalonRepository } from '../../../salon/domain/ports/ISalonRepository';
+import { assertSalonOperational } from '../../../../shared/tenant';
 
 interface RefreshOutput {
   accessToken: string;
@@ -20,7 +21,7 @@ export class RefreshTokenUseCase {
 
   async execute(refreshToken: string): Promise<RefreshOutput> {
     try {
-      const { userId } = await this.tokenService.verifyRefreshToken(refreshToken);
+      const { userId, tokenFamily } = await this.tokenService.verifyRefreshToken(refreshToken);
 
       const user = await this.usuarioRepo.findById(userId);
       if (!user || !user.activo) {
@@ -36,6 +37,11 @@ export class RefreshTokenUseCase {
         }
       }
 
+      // A suspended salon cannot refresh its access token.
+      if (user.rol !== Rol.SUPERADMIN) {
+        assertSalonOperational(await this.salonRepo.findById(salonId));
+      }
+
       // Generate new token pair
       const newAccessToken = this.tokenService.generateAccessToken({
         sub: user.id,
@@ -45,7 +51,7 @@ export class RefreshTokenUseCase {
         email: user.email,
       });
 
-      const newRefreshToken = await this.tokenService.generateRefreshToken(user.id);
+      const newRefreshToken = await this.tokenService.generateRefreshToken(user.id, tokenFamily);
 
       return {
         accessToken: newAccessToken,

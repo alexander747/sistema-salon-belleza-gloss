@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { IUser } from '@pos-final/types';
+import { DataTable, DataTableActionButton, StatusBadge } from '@pos-final/ui';
+import type { DataTableColumn } from '@pos-final/ui';
 import api from '../../services/api.js';
 import {
   CAJA_REFRESH_EVENT,
@@ -892,6 +894,127 @@ const CajaTab: React.FC<CajaTabProps> = ({ salonId, user }) => {
   /*  RENDER                                                          */
   /* ================================================================ */
 
+  const cierreColumns: DataTableColumn<CajaDTO>[] = [
+    {
+      key: 'fecha',
+      header: 'Fecha',
+      isTitle: true,
+      width: '115px',
+      render: (c) => <span style={{ fontWeight: 600 }}>{formatFechaCaja(c.fechaCaja)}</span>,
+    },
+    {
+      key: 'abiertaPor',
+      header: 'Abierta por',
+      mobileLabel: 'Abierta por',
+      render: (c) => nombreAuditor(c.aperturaPorId),
+    },
+    {
+      key: 'cerradaPor',
+      header: 'Cerrada por',
+      mobileHidden: true,
+      render: (c) => nombreAuditor(c.cierrePorId),
+    },
+    {
+      key: 'inicial',
+      header: 'Inicial',
+      align: 'right',
+      width: '105px',
+      mobileLabel: 'Inicial',
+      render: (c) => formatCurrency(c.montoInicial),
+    },
+    {
+      key: 'esperado',
+      header: 'Esperado',
+      align: 'right',
+      width: '105px',
+      mobileLabel: 'Esperado',
+      render: (c) => formatMonto(c.montoEsperado),
+    },
+    {
+      key: 'real',
+      header: 'Real',
+      align: 'right',
+      width: '105px',
+      mobileLabel: 'Real',
+      render: (c) => formatMonto(c.montoRealEfectivo),
+    },
+    {
+      key: 'diferencia',
+      header: 'Diferencia',
+      align: 'right',
+      width: '110px',
+      mobileLabel: 'Diferencia',
+      render: (c) => {
+        const diff = c.diferencia;
+        const color =
+          diff == null
+            ? 'var(--text-dim)'
+            : diff < 0
+              ? 'var(--danger)'
+              : diff > 0
+                ? '#fbbf24'
+                : 'var(--success)';
+        return <span style={{ fontWeight: 700, color }}>{formatMonto(diff)}</span>;
+      },
+    },
+    {
+      key: 'estado',
+      header: 'Estado',
+      width: '105px',
+      mobileLabel: 'Estado',
+      render: (c) => (
+        <StatusBadge tone={c.estado === 'ABIERTA' ? 'warning' : 'success'}>
+          {c.estado}
+        </StatusBadge>
+      ),
+    },
+  ];
+
+  const movimientoColumns: DataTableColumn<MovimientoDetalle>[] = [
+    {
+      key: 'tipo',
+      header: 'Tipo',
+      isTitle: true,
+      width: '110px',
+      render: (m) => (
+        <StatusBadge tone={m.tipo === 'SERVICIO' ? 'success' : 'danger'}>
+          {m.tipo}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'fecha',
+      header: 'Fecha',
+      width: '115px',
+      mobileLabel: 'Fecha',
+      render: (m) => formatFechaMovimiento(m.fecha),
+    },
+    {
+      key: 'descripcion',
+      header: 'Descripción',
+      mobileLabel: 'Descripción',
+      render: (m) => m.descripcion,
+    },
+    {
+      key: 'metodo',
+      header: 'Método',
+      width: '120px',
+      mobileLabel: 'Método',
+      render: (m) =>
+        m.metodoPago ? (METODO_LABELS[m.metodoPago] ?? m.metodoPago) : '—',
+    },
+    {
+      key: 'monto',
+      header: 'Monto',
+      align: 'right',
+      width: '115px',
+      mobileLabel: 'Monto',
+      render: (m) => (
+        <span style={{ fontWeight: 600 }}>{formatCurrency(m.monto)}</span>
+      ),
+    },
+  ];
+
   const abierta = !!caja && caja.estado === 'ABIERTA';
   // Cajas ABIERTA de un día anterior (huérfanas): aviso "pendiente de cierre".
   // El count sale del fetch dedicado estado=ABIERTA (exacto aunque el historial esté paginado).
@@ -1062,149 +1185,74 @@ const CajaTab: React.FC<CajaTabProps> = ({ salonId, user }) => {
           Historial de cajas
         </h3>
 
-        {cierres.length === 0 ? (
-          <div style={{ color: 'var(--text-dim)', fontFamily: "'DM Sans', sans-serif", fontSize: '0.8125rem', padding: '0.5rem 0' }}>
-            Sin cajas registradas.
-          </div>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
-              <thead>
-                <tr>
-                  {['Fecha', 'Abierta por', 'Cerrada por', 'Inicial', 'Esperado', 'Real', 'Diferencia', 'Estado', 'Acción'].map((h) => (
-                    <th
-                      key={h}
-                      style={{
-                        textAlign: 'left',
-                        padding: '0.5rem 0.6rem',
-                        fontSize: '0.65rem',
-                        fontWeight: 600,
-                        color: 'var(--text-dim)',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
-                        borderBottom: '1px solid var(--border)',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {cierres.map((c) => {
-                  const diff = c.diferencia;
-                  const diffColor = diff == null ? 'var(--text-dim)' : diff < 0 ? 'var(--danger)' : diff > 0 ? '#fbbf24' : 'var(--success)';
-                  return (
-                    <motion.tr
-                      key={c.id}
-                      onClick={() => handleVerDetalle(c)}
-                      whileHover={{ backgroundColor: 'rgba(212,168,83,0.07)' }}
-                      style={{ cursor: 'pointer', transition: 'background 0.15s' }}
-                    >
-                      <td style={{ padding: '0.55rem 0.6rem', fontSize: '0.8rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{formatFechaCaja(c.fechaCaja)}</td>
-                      <td style={{ padding: '0.55rem 0.6rem', fontSize: '0.8rem', color: 'var(--text-primary)' }}>{nombreAuditor(c.aperturaPorId)}</td>
-                      <td style={{ padding: '0.55rem 0.6rem', fontSize: '0.8rem', color: 'var(--text-primary)' }}>{nombreAuditor(c.cierrePorId)}</td>
-                      <td style={{ padding: '0.55rem 0.6rem', fontSize: '0.8rem', color: 'var(--text-primary)' }}>{formatCurrency(c.montoInicial)}</td>
-                      <td style={{ padding: '0.55rem 0.6rem', fontSize: '0.8rem', color: 'var(--text-primary)' }}>{formatMonto(c.montoEsperado)}</td>
-                      <td style={{ padding: '0.55rem 0.6rem', fontSize: '0.8rem', color: 'var(--text-primary)' }}>{formatMonto(c.montoRealEfectivo)}</td>
-                      <td style={{ padding: '0.55rem 0.6rem', fontSize: '0.8rem', fontWeight: 700, color: diffColor }}>{formatMonto(diff)}</td>
-                      <td style={{ padding: '0.55rem 0.6rem', fontSize: '0.75rem' }}>
-                        <span style={{ ...estadoBadgeStyle(c.estado), padding: '0.15rem 0.5rem', borderRadius: '999px', fontWeight: 700 }}>{c.estado}</span>
-                      </td>
-                      <td style={{ padding: '0.55rem 0.6rem', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'flex', gap: '0.35rem' }}>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleVerDetalle(c);
-                            }}
-                            style={{
-                              background: 'none',
-                              border: '1px solid var(--border)',
-                              borderRadius: 'var(--radius-sm)',
-                              color: 'var(--accent)',
-                              padding: '0.25rem 0.6rem',
-                              fontFamily: "'DM Sans', sans-serif",
-                              fontSize: '0.7rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            Ver
-                          </button>
-                          {c.estado === 'CERRADA' && canManage && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleReabrirPorFecha(c);
-                              }}
-                              style={{
-                                background: 'none',
-                                border: '1px solid rgba(212,168,83,0.4)',
-                                borderRadius: 'var(--radius-sm)',
-                                color: 'var(--accent)',
-                                padding: '0.25rem 0.6rem',
-                                fontFamily: "'DM Sans', sans-serif",
-                                fontSize: '0.7rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              Reabrir
-                            </button>
-                          )}
-                          {c.estado === 'ABIERTA' && canManage && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                cerrarModalPorId(c);
-                              }}
-                              style={{
-                                background: 'none',
-                                border: '1px solid rgba(224,85,106,0.4)',
-                                borderRadius: 'var(--radius-sm)',
-                                color: 'var(--danger)',
-                                padding: '0.25rem 0.6rem',
-                                fontFamily: "'DM Sans', sans-serif",
-                                fontSize: '0.7rem',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              Cerrar
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </motion.tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* ── Paginación ── */}
-        <PaginationBar
-          page={cierresPage}
-          totalPages={cierresMeta.totalPages}
-          total={cierresMeta.total}
-          label="cajas"
-          onPrev={() => {
-            const next = cierresPage - 1;
-            setCierresPage(next);
-            fetchCierres(next);
+        <DataTable<CajaDTO>
+          ariaLabel="Historial de cajas"
+          columns={cierreColumns}
+          rows={cierres}
+          getRowId={(c) => c.id}
+          onRowClick={(c) => handleVerDetalle(c)}
+          empty={
+            <span style={{ color: 'var(--text-dim)' }}>Sin cajas registradas.</span>
+          }
+          actions={{
+            header: 'Acciones',
+            render: (c) => (
+              <>
+                <DataTableActionButton
+                  aria-label="Ver"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleVerDetalle(c);
+                  }}
+                >
+                  Ver
+                </DataTableActionButton>
+                {c.estado === 'CERRADA' && canManage && (
+                  <DataTableActionButton
+                    aria-label="Reabrir"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      handleReabrirPorFecha(c);
+                    }}
+                  >
+                    Reabrir
+                  </DataTableActionButton>
+                )}
+                {c.estado === 'ABIERTA' && canManage && (
+                  <DataTableActionButton
+                    variant="danger"
+                    aria-label="Cerrar"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      cerrarModalPorId(c);
+                    }}
+                  >
+                    Cerrar
+                  </DataTableActionButton>
+                )}
+              </>
+            ),
           }}
-          onNext={() => {
-            const next = cierresPage + 1;
-            setCierresPage(next);
-            fetchCierres(next);
-          }}
+          footer={
+            <PaginationBar
+              page={cierresPage}
+              totalPages={cierresMeta.totalPages}
+              total={cierresMeta.total}
+              label="cajas"
+              onPrev={() => {
+                const next = cierresPage - 1;
+                setCierresPage(next);
+                fetchCierres(next);
+              }}
+              onNext={() => {
+                const next = cierresPage + 1;
+                setCierresPage(next);
+                fetchCierres(next);
+              }}
+            />
+          }
         />
+
       </div>
 
       {/* ── Modal Abrir ── */}
@@ -1843,59 +1891,15 @@ const CajaTab: React.FC<CajaTabProps> = ({ salonId, user }) => {
                       <span>Movimientos: <strong data-testid="detalle-movimientos" style={{ color: 'var(--text-primary)' }}>{detalleReporte.cantidadMovimientos}</strong></span>
                     </div>
 
-                    <div style={{ overflowX: 'auto', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)' }}>
-                      <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 480 }}>
-                        <thead>
-                          <tr>
-                            {['Tipo', 'Fecha', 'Descripción', 'Método', 'Monto'].map((h) => (
-                              <th
-                                key={h}
-                                style={{
-                                  textAlign: 'left',
-                                  padding: '0.45rem 0.6rem',
-                                  fontSize: '0.65rem',
-                                  fontWeight: 600,
-                                  color: 'var(--text-dim)',
-                                  textTransform: 'uppercase',
-                                  letterSpacing: '0.06em',
-                                  borderBottom: '1px solid var(--border)',
-                                  whiteSpace: 'nowrap',
-                                  background: 'var(--bg-elevated)',
-                                }}
-                              >
-                                {h}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {detalleMovimientos.map((m) => {
-                            const metodoLabel = m.metodoPago ? METODO_LABELS[m.metodoPago] ?? m.metodoPago : '—';
-                            return (
-                              <tr key={`${m.tipo}-${m.id}`}>
-                                <td style={{ padding: '0.45rem 0.6rem', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
-                                  <span
-                                    style={{
-                                      background: m.tipo === 'SERVICIO' ? 'rgba(92,186,123,0.12)' : 'rgba(224,85,106,0.12)',
-                                      color: m.tipo === 'SERVICIO' ? 'var(--success)' : 'var(--danger)',
-                                      padding: '0.15rem 0.5rem',
-                                      borderRadius: '999px',
-                                      fontWeight: 700,
-                                    }}
-                                  >
-                                    {m.tipo}
-                                  </span>
-                                </td>
-                                <td style={{ padding: '0.45rem 0.6rem', fontSize: '0.75rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{formatFechaMovimiento(m.fecha)}</td>
-                                <td style={{ padding: '0.45rem 0.6rem', fontSize: '0.8rem', color: 'var(--text-primary)' }}>{m.descripcion}</td>
-                                <td style={{ padding: '0.45rem 0.6rem', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{metodoLabel}</td>
-                                <td style={{ padding: '0.45rem 0.6rem', fontSize: '0.8rem', color: 'var(--text-primary)', fontWeight: 600, whiteSpace: 'nowrap' }}>{formatCurrency(m.monto)}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                    <DataTable<MovimientoDetalle>
+                      ariaLabel="Movimientos del cierre"
+                      columns={movimientoColumns}
+                      rows={detalleMovimientos}
+                      getRowId={(m) => `${m.tipo}-${m.id}`}
+                      empty={
+                        <span style={{ color: 'var(--text-dim)' }}>Sin movimientos.</span>
+                      }
+                    />
                   </>
                 ) : (
                   <div style={{ color: 'var(--danger)', fontFamily: "'DM Sans', sans-serif", fontSize: '0.8125rem' }}>

@@ -1,13 +1,13 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Skeleton, Button } from '@pos-final/ui';
+import { Skeleton, Button, DataTable, DataTableActionButton } from '@pos-final/ui';
+import type { DataTableColumn } from '@pos-final/ui';
 import { Rol, type IUser } from '@pos-final/types';
 import api from '../services/api.js';
 import SalonSwitcher from '../components/SalonSwitcher.js';
 import PaginationBar from '../components/PaginationBar.js';
-import TableSkeleton from '../components/TableSkeleton.js';
-import styles from './CategoriasPage.module.css';
+import { formatCalendarDate } from '../utils/format.js';
 
 /* ── Types ── */
 
@@ -234,6 +234,55 @@ const CategoriasPage: React.FC = () => {
     setShowModal(true);
   };
 
+  const categoriaColumns: DataTableColumn<Categoria>[] = [
+    {
+      key: 'nombre',
+      header: 'Nombre',
+      isTitle: true,
+      render: (cat) => <span style={{ fontWeight: 600 }}>{cat.nombre}</span>,
+    },
+    {
+      key: 'descripcion',
+      header: 'Descripción',
+      mobileLabel: 'Descripción',
+      render: (cat) => (
+        <span style={{ color: 'var(--text-secondary)' }}>{cat.descripcion || '—'}</span>
+      ),
+    },
+    {
+      key: 'servicios',
+      header: 'Servicios',
+      align: 'center',
+      width: '92px',
+      mobileLabel: 'Servicios',
+      render: (cat) => servicioCounts[cat.id] ?? 0,
+    },
+    {
+      key: 'productos',
+      header: 'Productos',
+      align: 'center',
+      width: '92px',
+      mobileLabel: 'Productos',
+      render: (cat) => productoCounts[cat.id] ?? 0,
+    },
+    {
+      key: 'creado',
+      header: 'Creado',
+      mobileHidden: true,
+      width: '120px',
+      render: (cat) =>
+        cat.creadoEn ? formatCalendarDate(cat.creadoEn) : '—',
+    },
+    {
+      key: 'modificado',
+      header: 'Modificado',
+      mobileHidden: true,
+      width: '120px',
+      render: (cat) =>
+        cat.actualizadoEn ? formatCalendarDate(cat.actualizadoEn) : '—',
+    },
+  ];
+
   /* ── Create / Update ── */
   const handleSave = async () => {
     if (!salonId || !form.nombre.trim()) return;
@@ -280,14 +329,6 @@ const CategoriasPage: React.FC = () => {
   };
 
   /* ── Animation variants ── */
-  const itemVariants = {
-    hidden: { opacity: 0, y: 16 },
-    show: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.35, ease: [0.22, 0.61, 0.36, 1] as const },
-    },
-  };
 
   /* ================================================================ */
   /*  RENDER: Loading skeleton                                          */
@@ -335,176 +376,68 @@ const CategoriasPage: React.FC = () => {
             </motion.div>
           </motion.div>
 
-          {/* ── List ── */}
-          {dataLoading ? (
-            <TableSkeleton
-              columns={['Nombre', 'Descripción', '💅', '🧴', 'Creado', 'Modificado', 'Acción']}
-              rows={5}
-            />
-          ) : dataError ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                padding: '3rem 2rem',
-                textAlign: 'center',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-              }}
-            >
-              <span style={{ fontSize: '2rem', marginBottom: '0.75rem' }}>⚠️</span>
-              <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '0.875rem', color: 'var(--danger)', marginBottom: '1rem' }}>
-                {dataError}
-              </p>
-              <Button variant="secondary" size="sm" onClick={fetchData}>
-                Reintentar
-              </Button>
-            </motion.div>
-          ) : categorias.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '4rem 2rem',
-                textAlign: 'center',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-              }}
-            >
-              <span style={{ fontSize: '3rem', marginBottom: '1rem' }}>📂</span>
-              <h2
-                style={{
-                  fontFamily: "'Playfair Display', serif",
-                  fontSize: '1.25rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary)',
-                  marginBottom: '0.5rem',
-                }}
-              >
-                No hay categorías
-              </h2>
-              <p
-                style={{
-                  fontFamily: "'DM Sans', sans-serif",
-                  fontSize: '0.8125rem',
-                  color: 'var(--text-secondary)',
-                  maxWidth: '320px',
-                }}
-              >
-                Creá categorías para organizar mejor tus servicios y productos.
-              </p>
-            </motion.div>
-          ) : (
-            <div
-              style={{
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-                overflowX: 'auto',
-                opacity: 1,
-                visibility: 'visible' as const,
-              }}
-            >
-              {/* Table header */}
-              <div className={styles.gridHeader}>
-                <span>Nombre</span>
-                <span>Descripción</span>
-                <span>💅</span>
-                <span>🧴</span>
-                <span>Creado</span>
-                <span>Modificado</span>
-                <span style={{ textAlign: 'right' }}>Acción</span>
+          {/* ── List (sistema único de tablas) ── */}
+          <DataTable<Categoria>
+            ariaLabel="Categorías"
+            columns={categoriaColumns}
+            rows={paginatedCategorias}
+            getRowId={(cat) => cat.id}
+            loading={dataLoading}
+            error={
+              dataError ? (
+                <div>
+                  <p style={{ color: 'var(--danger)', marginBottom: '0.75rem' }}>{dataError}</p>
+                  <Button variant="secondary" size="sm" onClick={fetchData}>
+                    Reintentar
+                  </Button>
+                </div>
+              ) : undefined
+            }
+            empty={
+              <div>
+                <span style={{ fontSize: '2rem' }} aria-hidden="true">
+                  📂
+                </span>
+                <h2
+                  style={{
+                    fontFamily: "'Playfair Display', serif",
+                    fontSize: '1.25rem',
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
+                    margin: '0.5rem 0',
+                  }}
+                >
+                  No hay categorías
+                </h2>
+                <p style={{ color: 'var(--text-secondary)', maxWidth: 320 }}>
+                  Creá categorías para organizar mejor tus servicios y productos.
+                </p>
               </div>
-
-              {/* Rows */}
-              {paginatedCategorias.map((cat) => {
-                return (
-                  <motion.div
-                    key={cat.id}
-                    variants={itemVariants}
-                    className={styles.gridRow}
-                    whileHover={{ background: 'var(--bg-hover)' }}
-                    transition={{ duration: 0.15 }}
-                  >
-                    <span style={{ fontWeight: 500 }} data-label="Nombre">{cat.nombre}</span>
-
-                    <span style={{ color: 'var(--text-dim)', fontSize: '0.75rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} data-label="Descripción">
-                      {cat.descripcion || '—'}
-                    </span>
-
-                    <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '0.75rem', color: 'var(--text-secondary)', textAlign: 'center' }} data-label="Servicios">
-                      {servicioCounts[cat.id] ?? 0}
-                    </span>
-                    <span style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '0.75rem', color: 'var(--text-secondary)', textAlign: 'center' }} data-label="Productos">
-                      {productoCounts[cat.id] ?? 0}
-                    </span>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }} data-label="Creado">
-                      {cat.creadoEn ? new Date(cat.creadoEn).toLocaleDateString('es-CL') : '—'}
-                    </span>
-                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }} data-label="Modificado">
-                      {cat.actualizadoEn ? new Date(cat.actualizadoEn).toLocaleDateString('es-CL') : '—'}
-                    </span>
-                    <span style={{ display: 'flex', gap: '0.35rem', justifyContent: 'flex-end' }} data-label="Acciones">
-                      <button
-                        onClick={() => openEdit(cat)}
-                        style={{
-                          background: 'none',
-                          border: '1px solid var(--border)',
-                          borderRadius: 'var(--radius-sm)',
-                          color: 'var(--text-secondary)',
-                          padding: '0.25rem 0.5rem',
-                          fontSize: '0.7rem',
-                          cursor: 'pointer',
-                          transition: 'color 0.2s, border-color 0.2s',
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--accent)'; e.currentTarget.style.borderColor = 'var(--accent)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border)'; }}
-                      >
-                        Editar
-                      </button>
-                      <button
-                        onClick={() => setDeleting(cat)}
-                        style={{
-                          background: 'none',
-                          border: '1px solid var(--border)',
-                          borderRadius: 'var(--radius-sm)',
-                          color: 'var(--danger)',
-                          padding: '0.25rem 0.5rem',
-                          fontSize: '0.7rem',
-                          cursor: 'pointer',
-                          transition: 'border-color 0.2s',
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--danger)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border)'; }}
-                      >
-                        Eliminar
-                      </button>
-                    </span>
-                  </motion.div>
-                );
-              })}
-            </div>
-          )}
-
-      {/* Paginación (client-side) */}
-      <PaginationBar
-        page={page}
-        totalPages={totalPages}
-        total={categorias.length}
-        label="categorías"
-        onPrev={() => setPage((p) => Math.max(1, p - 1))}
-        onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
-      />
+            }
+            actions={{
+              header: 'Acciones',
+              render: (cat) => (
+                <>
+                  <DataTableActionButton onClick={() => openEdit(cat)}>
+                    Editar
+                  </DataTableActionButton>
+                  <DataTableActionButton variant="danger" onClick={() => setDeleting(cat)}>
+                    Eliminar
+                  </DataTableActionButton>
+                </>
+              ),
+            }}
+            footer={
+              <PaginationBar
+                page={page}
+                totalPages={totalPages}
+                total={categorias.length}
+                label="categorías"
+                onPrev={() => setPage((p) => Math.max(1, p - 1))}
+                onNext={() => setPage((p) => Math.min(totalPages, p + 1))}
+              />
+            }
+          />
 
       {/* ── Create / Edit Modal ── */}
       <AnimatePresence>

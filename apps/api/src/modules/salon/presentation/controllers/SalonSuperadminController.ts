@@ -25,6 +25,7 @@ export class SalonSuperadminController {
       logoUrl,
       colorPrimario,
       colorSecundario,
+      colorDominante,
       tema,
       horasCancelacion,
       dueñaNombre,
@@ -34,10 +35,10 @@ export class SalonSuperadminController {
     } = req.body;
 
     const result = await this.createSalonUseCase.execute(
-      { nombre, numeroWhatsApp, nombreBot, tonoVoz, logoUrl, colorPrimario, colorSecundario, tema, horasCancelacion },
-      dueñaNombre ?? `${nombre} Dueña`,
-      dueñaEmail ?? `duena@${nombre.toLowerCase().replace(/\s+/g, '')}.com`,
-      dueñaPassword ?? 'duena123',
+      { nombre, numeroWhatsApp, nombreBot, tonoVoz, logoUrl, colorPrimario, colorSecundario, colorDominante, tema, horasCancelacion },
+      dueñaNombre,
+      dueñaEmail,
+      dueñaPassword,
       dueñaWhatsApp ?? numeroWhatsApp,
     );
     res.status(201).json(result);

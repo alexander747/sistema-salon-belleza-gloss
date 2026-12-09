@@ -494,3 +494,34 @@
     content: none;
   }
 }
+
+/* ── Light theme: role badges need darker text on white ── */
+:global([data-theme="light"]) .rolGold {
+  color: #8a6415;
+  background: rgba(138, 100, 21, 0.1);
+  border-color: rgba(138, 100, 21, 0.24);
+}
+
+:global([data-theme="light"]) .rolBlue {
+  color: #1d4ed8;
+  background: rgba(29, 78, 216, 0.08);
+  border-color: rgba(29, 78, 216, 0.22);
+}
+
+:global([data-theme="light"]) .rolGreen {
+  color: #2e7d32;
+  background: rgba(46, 125, 50, 0.08);
+  border-color: rgba(46, 125, 50, 0.22);
+}
+
+:global([data-theme="light"]) .rolPurple {
+  color: #7e22ce;
+  background: rgba(126, 34, 206, 0.08);
+  border-color: rgba(126, 34, 206, 0.22);
+}
+
+:global([data-theme="light"]) .rolOrange {
+  color: #c2410c;
+  background: rgba(194, 65, 12, 0.08);
+  border-color: rgba(194, 65, 12, 0.22);
+}

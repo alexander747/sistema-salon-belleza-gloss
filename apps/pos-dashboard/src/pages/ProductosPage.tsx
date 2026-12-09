@@ -3,15 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Menu, MenuItem, useMediaQuery } from '@mui/material';
 import { Inventory2, RemoveCircle, Edit, History, DeleteOutlined } from '@mui/icons-material';
-import { Skeleton, Button } from '@pos-final/ui';
+import { Skeleton, Button, DataTable, DataTableActionButton, StatusBadge } from '@pos-final/ui';
+import type { DataTableColumn } from '@pos-final/ui';
 import { Rol, type IUser } from '@pos-final/types';
 import api from '../services/api.js';
 import SalonSwitcher from '../components/SalonSwitcher.js';
 import PaginationBar from '../components/PaginationBar.js';
-import TableSkeleton from '../components/TableSkeleton.js';
 import MoneyInput from '../components/MoneyInput.js';
 import { formatCurrency } from '../utils/format.js';
-import styles from './ProductosPage.module.css';
 import {
   fetchProductos,
   createProducto,
@@ -86,17 +85,6 @@ const ghostBtnStyle: React.CSSProperties = {
 };
 
 /** Botón "⋮" que abre el menú de acciones de una fila. */
-const menuTriggerBtn: React.CSSProperties = {
-  background: 'none',
-  border: 'none',
-  cursor: 'pointer',
-  fontSize: '1.15rem',
-  padding: '0.2rem 0.45rem',
-  borderRadius: 'var(--radius-sm)',
-  transition: 'background 0.15s, color 0.15s',
-  color: 'var(--text-secondary)',
-  lineHeight: 1,
-};
 
 /** Fila de acción del bottom-sheet móvil. */
 const sheetActionBtn: React.CSSProperties = {
@@ -360,6 +348,96 @@ const ProductosPage: React.FC = () => {
     setActionsProducto(prod);
   };
 
+  const productoColumns: DataTableColumn<Producto>[] = [
+    {
+      key: 'nombre',
+      header: 'Producto',
+      isTitle: true,
+      render: (prod) => (
+        <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{prod.nombre}</span>
+      ),
+    },
+    {
+      key: 'stock',
+      header: 'Stock',
+      align: 'center',
+      width: '100px',
+      mobileLabel: 'Stock',
+      render: (prod) => {
+        const low = prod.cantidadStock <= prod.stockMinimo;
+        return (
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+            <span style={{ color: low ? 'var(--danger)' : 'var(--text-primary)', fontWeight: low ? 700 : 400 }}>
+              {Math.round(prod.cantidadStock)}
+            </span>
+            {low && <StatusBadge tone="danger" dot={false}>Mín</StatusBadge>}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'compra',
+      header: 'P. compra',
+      align: 'right',
+      width: '110px',
+      mobileHidden: true,
+      render: (prod) =>
+        canViewCost && prod.precioCompra ? formatCurrency(prod.precioCompra) : '—',
+    },
+    {
+      key: 'venta',
+      header: 'P. venta',
+      align: 'right',
+      width: '110px',
+      mobileLabel: 'P. venta',
+      render: (prod) => (
+        <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+          {formatCurrency(prod.precioVenta)}
+        </span>
+      ),
+    },
+    {
+      key: 'tipoPrecio',
+      header: 'Precio',
+      width: '115px',
+      mobileLabel: 'Precio',
+      render: (prod) => {
+        const isMargin = prod.tipoPrecio === 'MARGEN';
+        return (
+          <span
+            style={{
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              color: isMargin ? getMargenColor(prod.margenGanancia) : 'var(--text-dim)',
+            }}
+          >
+            {isMargin ? `${prod.margenGanancia}% margen` : 'Fijo'}
+          </span>
+        );
+      },
+    },
+    {
+      key: 'marca',
+      header: 'Marca',
+      mobileLabel: 'Marca',
+      render: (prod) => (
+        <span style={{ color: 'var(--text-secondary)' }}>{prod.marca || '—'}</span>
+      ),
+    },
+    {
+      key: 'codigo',
+      header: 'Código',
+      width: '130px',
+      mobileHidden: true,
+      render: (prod) => (
+        <span style={{ color: 'var(--text-secondary)', fontFamily: 'monospace', fontSize: '0.75rem' }}>
+          {prod.codigoBarras || '—'}
+        </span>
+      ),
+    },
+  ];
+
   const closeActions = () => {
     setActionsAnchor(null);
     setActionsProducto(null);
@@ -567,14 +645,6 @@ const ProductosPage: React.FC = () => {
   }, [salonId, exportando]);
 
   /* ── Animation variants ── */
-  const itemVariants = {
-    hidden: { opacity: 0, y: 16 },
-    show: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: 0.35, ease: [0.22, 0.61, 0.36, 1] as const },
-    },
-  };
 
   /* ================================================================ */
   /*  RENDER: Loading skeleton                                          */
@@ -714,194 +784,72 @@ const ProductosPage: React.FC = () => {
           </div>
 
           {/* ── Content area ── */}
-          {dataLoading ? (
-              <TableSkeleton
-                columns={['Nombre', 'Stock', 'P. Compra', 'P. Venta', 'Precio', 'Marca', 'Código', 'Acción']}
-                rows={5}
-              />
-          ) : dataError ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                padding: '3rem 2rem',
-                textAlign: 'center',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-              }}
-            >
-              <span style={{ fontSize: '2rem', marginBottom: '0.75rem' }}>⚠️</span>
-              <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '0.875rem', color: 'var(--danger)', marginBottom: '1rem' }}>
-                {dataError}
-              </p>
-              <Button variant="secondary" size="sm" onClick={fetchData}>
-                Reintentar
-              </Button>
-            </motion.div>
-          ) : productos.length === 0 ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '4rem 2rem',
-                textAlign: 'center',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface)',
-              }}
-            >
-              <span style={{ fontSize: '3rem', marginBottom: '1rem' }}>🧴</span>
-              <h2
-                style={{
-                  fontFamily: "'Playfair Display', serif",
-                  fontSize: '1.25rem',
-                  fontWeight: 600,
-                  color: 'var(--text-primary)',
-                  marginBottom: '0.5rem',
-                }}
-              >
-                {debouncedSearch ? 'Sin resultados' : 'No hay productos'}
-              </h2>
-              <p
-                style={{
-                  fontFamily: "'DM Sans', sans-serif",
-                  fontSize: '0.8125rem',
-                  color: 'var(--text-secondary)',
-                  marginBottom: '1.5rem',
-                  maxWidth: '320px',
-                }}
-              >
-                {debouncedSearch
-                  ? 'No encontramos productos con ese nombre o marca.'
-                  : 'Agregá tu primer producto al inventario.'}
-              </p>
-              {!debouncedSearch && (
-                <motion.button
-                  style={primaryBtnStyle}
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => {
-                    resetForm();
-                    setShowModal(true);
+          {/* ── List (sistema único de tablas) ── */}
+          <DataTable<Producto>
+            ariaLabel="Productos"
+            columns={productoColumns}
+            rows={productos}
+            getRowId={(prod) => prod.id}
+            loading={dataLoading}
+            error={
+              dataError ? (
+                <div>
+                  <p style={{ color: 'var(--danger)', marginBottom: '0.75rem' }}>{dataError}</p>
+                  <Button variant="secondary" size="sm" onClick={fetchData}>
+                    Reintentar
+                  </Button>
+                </div>
+              ) : undefined
+            }
+            empty={
+              <div>
+                <span style={{ fontSize: '2rem' }} aria-hidden="true">
+                  🧴
+                </span>
+                <h2
+                  style={{
+                    fontFamily: "'Playfair Display', serif",
+                    fontSize: '1.25rem',
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
+                    margin: '0.5rem 0',
                   }}
                 >
-                  + Nuevo Producto
-                </motion.button>
-              )}
-            </motion.div>
-          ) : (
-            <>
-              <div
-                style={{
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-surface)',
-                  overflowX: 'auto',
-                }}
-              >
-                {/* Table header */}
-                <div className={styles.gridHeader}>
-                  <span>Nombre</span>
-                  <span>Stock</span>
-                  <span>P. Compra</span>
-                  <span>P. Venta</span>
-                  <span>Precio</span>
-                  <span>Marca</span>
-                  <span>Código</span>
-                  <span style={{ textAlign: 'right' }}>Acción</span>
-                </div>
-
-                {/* Rows */}
-                {productos.map((prod, idx) => {
-                  const isLowStock = prod.cantidadStock <= prod.stockMinimo;
-                  const isLast = idx === productos.length - 1;
-                  const margen = prod.margenGanancia;
-                  const isMargin = prod.tipoPrecio === 'MARGEN';
-
-                  return (
-                    <motion.div
-                      key={prod.id}
-                      variants={itemVariants}
-                      className={styles.gridRow}
-                      style={{
-                        borderBottom: isLast ? 'none' : '1px solid var(--border)',
-                        background: isLowStock ? 'rgba(224,85,106,0.04)' : 'transparent',
-                      }}
-                      whileHover={{ background: isLowStock ? 'rgba(224,85,106,0.08)' : 'var(--bg-hover)' }}
-                      transition={{ duration: 0.15 }}
-                    >
-                      <span style={{ fontWeight: 500, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }} data-label="Nombre">{prod.nombre}</span>
-                      <span data-label="Stock">
-                        <span
-                          style={{
-                            color: isLowStock ? 'var(--danger)' : 'var(--text-primary)',
-                            fontWeight: isLowStock ? 600 : 400,
-                          }}
-                        >
-                          {Math.round(prod.cantidadStock)}
-                        </span>
-                        {isLowStock && (
-                          <span
-                            style={{
-                              marginLeft: '0.35rem',
-                              fontSize: '0.6rem',
-                              padding: '0.1rem 0.35rem',
-                              borderRadius: 'var(--radius-sm)',
-                              background: 'var(--danger)',
-                              color: '#fff',
-                              fontWeight: 600,
-                              fontFamily: "'DM Sans', sans-serif",
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            Mín
-                          </span>
-                        )}
-                      </span>
-                      <span style={{ color: 'var(--text-dim)', fontSize: '0.75rem' }} data-label="P. Compra">
-                        {canViewCost && prod.precioCompra ? formatCurrency(prod.precioCompra) : '—'}
-                      </span>
-                      <span style={{ color: 'var(--accent)', fontWeight: 500 }} data-label="P. Venta">
-                        {formatCurrency(prod.precioVenta)}
-                      </span>
-                      <span style={{
-                        fontSize: '0.7rem', fontWeight: 600, whiteSpace: 'nowrap',
-                        color: isMargin ? getMargenColor(margen) : 'var(--text-dim)',
-                      }} data-label="Precio">
-                        {isMargin ? `📐 ${margen}%` : '🎯 Fijo'}
-                      </span>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }} data-label="Marca">
-                        {prod.marca || '—'}
-                      </span>
-                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', fontFamily: "'DM Sans', sans-serif", whiteSpace: 'nowrap' }} data-label="Código">
-                        {prod.codigoBarras || '—'}
-                      </span>
-                      <span style={{ display: 'flex', justifyContent: 'flex-end' }} data-label="Acciones">
-                        <button
-                          type="button"
-                          onClick={(e) => openActions(e, prod)}
-                          style={menuTriggerBtn}
-                          title="Acciones"
-                          aria-label="Acciones"
-                        >
-                          ⋮
-                        </button>
-                      </span>
-                    </motion.div>
-                  );
-                })}
+                  {debouncedSearch ? 'Sin resultados' : 'No hay productos'}
+                </h2>
+                <p style={{ color: 'var(--text-secondary)', maxWidth: 320 }}>
+                  {debouncedSearch
+                    ? 'No encontramos productos con ese nombre o marca.'
+                    : 'Agregá tu primer producto al inventario.'}
+                </p>
+                {!debouncedSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetForm();
+                      setShowModal(true);
+                    }}
+                    style={{ ...primaryBtnStyle, marginTop: '1rem' }}
+                  >
+                    + Nuevo Producto
+                  </button>
+                )}
               </div>
-
-              {/* ── Pagination ── */}
+            }
+            actions={{
+              header: 'Acciones',
+              render: (prod) => (
+                <DataTableActionButton
+                  aria-label="Acciones"
+                  title="Acciones"
+                  onClick={(event) => openActions(event, prod)}
+                  style={{ fontSize: '1.1rem', padding: '0.2rem 0.55rem' }}
+                >
+                  ⋮
+                </DataTableActionButton>
+              ),
+            }}
+            footer={
               <PaginationBar
                 page={currentPage}
                 totalPages={pageCount}
@@ -910,8 +858,8 @@ const ProductosPage: React.FC = () => {
                 onPrev={() => goToPage(currentPage - 1)}
                 onNext={() => goToPage(currentPage + 1)}
               />
-            </>
-          )}
+            }
+          />
 
       {/* ── Acciones de fila: Menu (desktop) / bottom-sheet (móvil) ── */}
       {!isMobile && (

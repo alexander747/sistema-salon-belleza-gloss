@@ -44,8 +44,9 @@ export class BloqueoController {
     try {
       await this.deleteUseCase.execute({
         id: Number(req.params.id),
+        salonId: req.salonId!,
       });
-      res.status(204).send();
+      res.status(200).json(null);
     } catch (error) {
       next(error);
     }

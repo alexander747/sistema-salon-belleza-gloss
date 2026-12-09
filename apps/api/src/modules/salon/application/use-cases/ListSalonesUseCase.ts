@@ -26,6 +26,7 @@ export class ListSalonesUseCase {
         logoUrl: s.logoUrl ?? null,
         colorPrimario: s.colorPrimario ?? null,
         colorSecundario: s.colorSecundario ?? null,
+        colorDominante: s.colorDominante ?? null,
         tema: s.tema ?? null,
         horasCancelacion: s.horasCancelacion,
         creadoEn: s.creadoEn,

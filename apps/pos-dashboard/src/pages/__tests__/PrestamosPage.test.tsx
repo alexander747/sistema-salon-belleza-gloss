@@ -273,7 +273,7 @@ describe('PrestamosPage — listado, creación, pagos y cancelación', () => {
   }, 20000);
 });
 
-describe('PrestamosPage — móvil (cards ≤600px)', () => {
+describe('PrestamosPage — móvil (DataTable como cards)', () => {
   beforeEach(() => {
     mockGet.mockReset();
     mockPost.mockReset();
@@ -281,25 +281,23 @@ describe('PrestamosPage — móvil (cards ≤600px)', () => {
     setMobileMedia(true);
   });
 
-  const ROW_LABELS = ['Deudor', 'Monto', 'Saldo pendiente', 'Estado', 'Motivo', 'Fecha', 'Acciones'];
-
-  it('cada celda de fila expone su data-label en orden (contrato de cards móviles)', async () => {
+  it('renderiza cards con monto, saldo y estado, sin tabla horizontal', async () => {
     defaultApiMock();
 
     renderPage();
 
-    // Esperar a que la tabla renderice las filas de datos (no el skeleton)
     await screen.findByText('María Torres', {}, WAIT);
-    const rows = await screen.findAllByRole('row', {}, WAIT);
-    // thead + 2 filas de datos
-    expect(rows).toHaveLength(3);
-    rows.slice(1).forEach((row) => {
-      const cells = within(row).getAllByRole('cell');
-      expect(cells).toHaveLength(ROW_LABELS.length);
-      cells.forEach((cell, i) => {
-        expect(cell).toHaveAttribute('data-label', ROW_LABELS[i]);
-      });
-    });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Préstamos' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    const card = screen.getByText('María Torres').closest('[role="listitem"]') as HTMLElement;
+    for (const label of ['Monto', 'Saldo pendiente', 'Estado']) {
+      expect(within(card).getByText(label)).toBeInTheDocument();
+    }
+    expect(within(card).queryByText('Motivo')).not.toBeInTheDocument();
+    expect(within(card).queryByText('Fecha')).not.toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Pagos' })).toBeInTheDocument();
   });
 
   it('el modal de crear préstamo usa las clases bottom-sheet en móvil (D10)', async () => {

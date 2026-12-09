@@ -2,10 +2,11 @@ import { injectable, inject } from 'tsyringe';
 import type { IRegistroServicioRepository } from '../../../domain/ports/IRegistroServicioRepository';
 import type { RegistroServicioDTO } from '../../dtos/RegistroServicioDTO';
 import { registroServicioToDTO } from '../../dtos/RegistroServicioDTO';
-import { NotFoundError } from '../../../../../shared/errors';
+import { assertSalonResource } from '../../../../../shared/tenant';
 
 export interface GetRegistroInput {
   id: number;
+  salonId: number;
 }
 
 @injectable()
@@ -16,10 +17,11 @@ export class GetRegistroUseCase {
   ) {}
 
   async execute(input: GetRegistroInput): Promise<RegistroServicioDTO> {
-    const registro = await this.registroRepo.findById(input.id);
-    if (!registro) {
-      throw new NotFoundError('Registro no encontrado');
-    }
+    const registro = assertSalonResource(
+      await this.registroRepo.findById(input.id),
+      input.salonId,
+      'Registro no encontrado',
+    );
 
     return registroServicioToDTO(registro);
   }

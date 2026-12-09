@@ -112,7 +112,7 @@ describe('ProductosPage — listado y operaciones', () => {
     expect(screen.getByText('15')).toBeInTheDocument(); // stock
     expect(screen.getByText('$ 20.000')).toBeInTheDocument(); // precio compra (rol ve costos)
     expect(screen.getByText('$ 26.000')).toBeInTheDocument(); // precio venta
-    expect(screen.getByText('📐 30%')).toBeInTheDocument(); // modo margen + %
+    expect(screen.getByText('30% margen')).toBeInTheDocument(); // modo margen + %
     expect(screen.getByText('Loreal')).toBeInTheDocument(); // marca
     expect(screen.getByText('7701234567890')).toBeInTheDocument(); // código de barras
 
@@ -513,7 +513,7 @@ describe('ProductosPage — tipoPrecio (precio fijo)', () => {
   }, 20000);
 });
 
-describe('ProductosPage — móvil (grid apilado ≤640px)', () => {
+describe('ProductosPage — móvil (DataTable como cards)', () => {
   beforeEach(() => {
     mockGet.mockReset();
     mockPost.mockReset();
@@ -522,9 +522,7 @@ describe('ProductosPage — móvil (grid apilado ≤640px)', () => {
     setMobileMedia(true);
   });
 
-  const ROW_LABELS = ['Nombre', 'Stock', 'P. Compra', 'P. Venta', 'Precio', 'Marca', 'Código', 'Acciones'];
-
-  it('cada celda de fila expone su data-label en orden (contrato de grids apilados)', async () => {
+  it('renderiza cards con stock, precio y marca, sin tabla horizontal', async () => {
     defaultApiMock([
       producto,
       { ...producto, id: 2, nombre: 'Cera Modeladora', marca: 'Wella', precioVenta: 18000, margenGanancia: 20, cantidadStock: 3, stockMinimo: 5 },
@@ -532,20 +530,23 @@ describe('ProductosPage — móvil (grid apilado ≤640px)', () => {
 
     renderPage();
 
-    // Esperar a que las filas de datos rendericen (no el skeleton)
     await screen.findByText('Shampoo Profesional', {}, WAIT);
     await screen.findByText('Cera Modeladora', {}, WAIT);
-    const rows = [screen.getByText('Shampoo Profesional'), screen.getByText('Cera Modeladora')].map(
-      (cell) => cell.parentElement as HTMLElement,
-    );
-    expect(rows).toHaveLength(2);
-    rows.forEach((row) => {
-      const cells = row.querySelectorAll('[data-label]');
-      expect(cells).toHaveLength(ROW_LABELS.length);
-      cells.forEach((cell, i) => {
-        expect(cell).toHaveAttribute('data-label', ROW_LABELS[i]);
-      });
-    });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Productos' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    const card = screen.getByText('Shampoo Profesional').closest('[role="listitem"]') as HTMLElement;
+    for (const label of ['Stock', 'P. venta', 'Precio', 'Marca']) {
+      expect(within(card).getByText(label)).toBeInTheDocument();
+    }
+    expect(within(card).getByRole('button', { name: 'Acciones' })).toBeInTheDocument();
+    // P. compra y Código quedan fuera de la card.
+    expect(within(card).queryByText('P. compra')).not.toBeInTheDocument();
+    expect(within(card).queryByText('Código')).not.toBeInTheDocument();
+
+    const lowStockCard = screen.getByText('Cera Modeladora').closest('[role="listitem"]') as HTMLElement;
+    expect(within(lowStockCard).getByText('Mín')).toBeInTheDocument();
   });
 
   it('el modal de crear producto usa las clases bottom-sheet en móvil (D10)', async () => {

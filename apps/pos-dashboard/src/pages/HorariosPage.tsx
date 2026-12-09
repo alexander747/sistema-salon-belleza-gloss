@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { DataTable } from '@pos-final/ui';
+import type { DataTableColumn } from '@pos-final/ui';
 import api from '../services/api.js';
 import styles from './HorariosPage.module.css';
 
@@ -73,6 +75,66 @@ const HorariosPage: React.FC = () => {
       setSaving(false);
     }
   };
+
+  const horarioColumns: DataTableColumn<HorarioDia>[] = [
+    {
+      key: 'dia',
+      header: 'Día',
+      isTitle: true,
+      width: '150px',
+      render: (h) => (
+        <span style={{ fontWeight: 600 }}>
+          {DIAS.find((d) => d.id === h.diaSemana)?.label}
+        </span>
+      ),
+    },
+    {
+      key: 'abierto',
+      header: 'Abierto',
+      width: '110px',
+      mobileLabel: 'Abierto',
+      render: (h) => (
+        <label className={styles.switch}>
+          <input
+            type="checkbox"
+            checked={h.estaAbierto}
+            onChange={(e) => handleChange(h.diaSemana, 'estaAbierto', e.target.checked)}
+          />
+          <span className={styles.slider}></span>
+        </label>
+      ),
+    },
+    {
+      key: 'apertura',
+      header: 'Apertura',
+      width: '150px',
+      mobileLabel: 'Apertura',
+      render: (h) => (
+        <input
+          type="time"
+          value={h.horaApertura}
+          onChange={(e) => handleChange(h.diaSemana, 'horaApertura', e.target.value)}
+          disabled={!h.estaAbierto}
+          className={styles.timeInput}
+        />
+      ),
+    },
+    {
+      key: 'cierre',
+      header: 'Cierre',
+      width: '150px',
+      mobileLabel: 'Cierre',
+      render: (h) => (
+        <input
+          type="time"
+          value={h.horaCierre}
+          onChange={(e) => handleChange(h.diaSemana, 'horaCierre', e.target.value)}
+          disabled={!h.estaAbierto}
+          className={styles.timeInput}
+        />
+      ),
+    },
+  ];
 
   if (loading) {
     return (
@@ -153,61 +215,12 @@ const HorariosPage: React.FC = () => {
         </motion.div>
       )}
 
-      <div className={styles.tableWrapper}>
-        <table className={styles.table}>
-          <thead className={styles.tableHead}>
-            <tr>
-              <th>Día</th>
-              <th>Abierto</th>
-              <th>Apertura</th>
-              <th>Cierre</th>
-            </tr>
-          </thead>
-          <tbody>
-            {horarios.map((h) => (
-              <tr key={h.diaSemana} className={styles.tableRow}>
-                <td data-label="Día" style={{ fontWeight: 600 }}>
-                  {DIAS.find((d) => d.id === h.diaSemana)?.label}
-                </td>
-                <td data-label="Abierto">
-                  <label className={styles.switch}>
-                    <input
-                      type="checkbox"
-                      checked={h.estaAbierto}
-                      onChange={(e) =>
-                        handleChange(h.diaSemana, 'estaAbierto', e.target.checked)
-                      }
-                    />
-                    <span className={styles.slider}></span>
-                  </label>
-                </td>
-                <td data-label="Apertura">
-                  <input
-                    type="time"
-                    value={h.horaApertura}
-                    onChange={(e) =>
-                      handleChange(h.diaSemana, 'horaApertura', e.target.value)
-                    }
-                    disabled={!h.estaAbierto}
-                    className={styles.timeInput}
-                  />
-                </td>
-                <td data-label="Cierre">
-                  <input
-                    type="time"
-                    value={h.horaCierre}
-                    onChange={(e) =>
-                      handleChange(h.diaSemana, 'horaCierre', e.target.value)
-                    }
-                    disabled={!h.estaAbierto}
-                    className={styles.timeInput}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable<HorarioDia>
+        ariaLabel="Horarios comerciales"
+        columns={horarioColumns}
+        rows={horarios}
+        getRowId={(h) => h.diaSemana}
+      />
     </div>
   );
 };

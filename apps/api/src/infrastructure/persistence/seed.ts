@@ -235,6 +235,8 @@ async function seed(): Promise<void> {
     for (const svc of services) {
       const exists = await svcRepo.findOneBy({ nombre: svc.nombre, categoriaId: svc.categoriaId });
       if (!exists) {
+        // `categoriaId` comes from an index lookup; the explicit Partial cast
+        // keeps TypeORM's overload resolution happy (no relation object).
         await svcRepo.save({
           nombre: svc.nombre,
           descripcion: svc.descripcion ?? null,
@@ -242,7 +244,7 @@ async function seed(): Promise<void> {
           duracionMinutos: svc.duracionMinutos,
           categoriaId: svc.categoriaId,
           activo: true,
-        });
+        } as Partial<import('./entities/ServicioEntity').ServicioEntity>);
         svcCreated++;
       }
     }

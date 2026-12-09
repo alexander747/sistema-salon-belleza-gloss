@@ -120,7 +120,7 @@ describe('CategoriasPage — create/edit con modal (estandarizado)', () => {
   }, 20000);
 });
 
-describe('CategoriasPage — móvil (grid apilado ≤640px)', () => {
+describe('CategoriasPage — móvil (DataTable como cards)', () => {
   beforeEach(() => {
     mockGet.mockReset();
     mockPost.mockReset();
@@ -128,9 +128,7 @@ describe('CategoriasPage — móvil (grid apilado ≤640px)', () => {
     setMobileMedia(true);
   });
 
-  const ROW_LABELS = ['Nombre', 'Descripción', 'Servicios', 'Productos', 'Creado', 'Modificado', 'Acciones'];
-
-  it('cada celda de fila expone su data-label en orden (contrato de grids apilados)', async () => {
+  it('renderiza cards con los campos clave y sin tabla horizontal', async () => {
     defaultApiMock([
       { id: 1, nombre: 'Cortes', descripcion: 'Servicios de corte', creadoEn: '2026-01-01', actualizadoEn: '2026-01-01' },
       { id: 2, nombre: 'Manicure', descripcion: '', creadoEn: '2026-01-02', actualizadoEn: '2026-01-02' },
@@ -138,20 +136,18 @@ describe('CategoriasPage — móvil (grid apilado ≤640px)', () => {
 
     renderPage();
 
-    // Esperar a que las filas de datos rendericen (no el skeleton)
     await screen.findByText('Cortes', {}, WAIT);
     await screen.findByText('Manicure', {}, WAIT);
-    const rows = [screen.getByText('Cortes'), screen.getByText('Manicure')].map(
-      (cell) => cell.parentElement as HTMLElement,
-    );
-    expect(rows).toHaveLength(2);
-    rows.forEach((row) => {
-      const cells = row.querySelectorAll('[data-label]');
-      expect(cells).toHaveLength(ROW_LABELS.length);
-      cells.forEach((cell, i) => {
-        expect(cell).toHaveAttribute('data-label', ROW_LABELS[i]);
-      });
-    });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Categorías' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    const card = screen.getByText('Cortes').closest('[role="listitem"]') as HTMLElement;
+    expect(within(card).getByText('Descripción')).toBeInTheDocument();
+    expect(within(card).getByText('Servicios')).toBeInTheDocument();
+    expect(within(card).getByText('Productos')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Editar' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Eliminar' })).toBeInTheDocument();
   });
 
   it('el modal de crear categoría usa las clases bottom-sheet en móvil (D10)', async () => {

@@ -1,7 +1,7 @@
 import { injectable, inject } from 'tsyringe';
 import type { IPrestamoRepository } from '../../domain/ports/IPrestamoRepository';
 import type { IPagoPrestamoRepository } from '../../domain/ports/IPagoPrestamoRepository';
-import { NotFoundError } from '../../../../shared/errors';
+import { assertSalonResource } from '../../../../shared/tenant';
 
 export interface PrestamoDetalleDTO {
   id: number;
@@ -36,11 +36,12 @@ export class ObtenerPrestamoUseCase {
     private readonly pagoRepo: IPagoPrestamoRepository,
   ) {}
 
-  async execute(prestamoId: number): Promise<PrestamoDetalleDTO> {
-    const prestamo = await this.prestamoRepo.findById(prestamoId);
-    if (!prestamo) {
-      throw new NotFoundError('Préstamo no encontrado');
-    }
+  async execute(salonId: number, prestamoId: number): Promise<PrestamoDetalleDTO> {
+    const prestamo = assertSalonResource(
+      await this.prestamoRepo.findById(prestamoId),
+      salonId,
+      'Préstamo no encontrado',
+    );
 
     const pagos = await this.pagoRepo.findByPrestamo(prestamoId);
 

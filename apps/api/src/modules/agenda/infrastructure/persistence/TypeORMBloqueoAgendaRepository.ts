@@ -9,6 +9,10 @@ export class TypeORMBloqueoAgendaRepository implements IBloqueoAgendaRepository 
     return AppDataSource.getRepository(BloqueoAgendaEntity);
   }
 
+  async findById(id: number): Promise<BloqueoAgendaEntity | null> {
+    return this.getRepo().findOne({ where: { id } });
+  }
+
   async findBySalon(salonId: number): Promise<BloqueoAgendaEntity[]> {
     return this.getRepo().find({
       where: { salonId },

@@ -83,6 +83,7 @@ const SalonDetailPage: React.FC = () => {
   const handleLogout = () => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
+    localStorage.removeItem('xSalonId');
     navigate('/login');
   };
 

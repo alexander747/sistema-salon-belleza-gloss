@@ -38,6 +38,7 @@ export class CitaController {
     try {
       const result = await this.getUseCase.execute({
         id: Number(req.params.id),
+        salonId: req.salonId!,
       });
       res.json(result);
     } catch (error) {
@@ -78,6 +79,7 @@ export class CitaController {
     try {
       const result = await this.cambiarEstadoUseCase.execute({
         id: Number(req.params.id),
+        salonId: req.salonId!,
         estado: req.body.estado,
         usuarioId: req.user?.id,
       });
@@ -91,6 +93,7 @@ export class CitaController {
     try {
       const result = await this.cancelUseCase.execute({
         id: Number(req.params.id),
+        salonId: req.salonId!,
         usuarioId: req.user?.id,
       });
       res.json(result);
@@ -103,6 +106,7 @@ export class CitaController {
     try {
       const result = await this.completarUseCase.execute({
         id: Number(req.params.id),
+        salonId: req.salonId!,
         usuarioId: req.user?.id,
         registro: req.body?.registro,
       });

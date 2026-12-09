@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { within } from '@testing-library/dom';
 
@@ -12,9 +12,7 @@ vi.mock('../../services/api.js', () => ({
 }));
 
 import HorariosPage from '../HorariosPage';
-
-/** Etiquetas de columna — son el contrato del card view ≤600px (td::before). */
-const COL_LABELS = ['Día', 'Abierto', 'Apertura', 'Cierre'];
+import { setMobileMedia } from '../../test/setMobileMedia';
 
 function horariosApiMock() {
   mockGet.mockImplementation((url: string) => {
@@ -37,7 +35,7 @@ describe('HorariosPage — contrato responsive y comportamiento (R5)', () => {
     horariosApiMock();
   });
 
-  it('muestra las 7 filas de la semana con las 4 columnas etiquetadas con data-label', async () => {
+  it('muestra las 7 filas de la semana con las 4 columnas', async () => {
     render(<HorariosPage />);
 
     // Espera la primera fila de datos (no el estado de carga)
@@ -48,15 +46,29 @@ describe('HorariosPage — contrato responsive y comportamiento (R5)', () => {
     const dataRows = screen.getAllByRole('row').slice(1);
     expect(dataRows).toHaveLength(7);
 
-    // Cada celda lleva su data-label (el card view ≤600px los muestra como etiqueta)
     dataRows.forEach((row) => {
-      const cells = row.querySelectorAll('td');
-      expect(cells).toHaveLength(4);
-      cells.forEach((cell, j) => {
-        expect(cell).toHaveAttribute('data-label', COL_LABELS[j]);
-      });
+      expect(row.querySelectorAll('td')).toHaveLength(4);
+      expect(row.querySelectorAll('input[type="time"]')).toHaveLength(2);
+      expect(row.querySelector('input[type="checkbox"]')).not.toBeNull();
     });
   });
+
+  it('en móvil usa cards con las etiquetas Abierto/Apertura/Cierre', async () => {
+    setMobileMedia(true);
+    render(<HorariosPage />);
+    await screen.findByText('Domingo');
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Horarios comerciales' })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(7);
+
+    const lunes = screen.getByText('Lunes').closest('[role="listitem"]') as HTMLElement;
+    expect(within(lunes).getByText('Abierto')).toBeInTheDocument();
+    expect(within(lunes).getByText('Apertura')).toBeInTheDocument();
+    expect(within(lunes).getByText('Cierre')).toBeInTheDocument();
+  });
+
+  afterEach(() => setMobileMedia(false));
 
   it('el switch Abierto refleja el estado y sus inputs de hora siguen el toggle', async () => {
     render(<HorariosPage />);

@@ -11,6 +11,7 @@ export interface SalonOutput {
   logoUrl: string | null;
   colorPrimario: string | null;
   colorSecundario: string | null;
+  colorDominante: string | null;
   tema: string | null;
   horasCancelacion: number;
   creadoEn: Date;
@@ -27,6 +28,7 @@ export interface CreateSalonInput {
   logoUrl?: string | null;
   colorPrimario?: string | null;
   colorSecundario?: string | null;
+  colorDominante?: string | null;
   tema?: string | null;
   horasCancelacion?: number;
 }

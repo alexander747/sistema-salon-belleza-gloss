@@ -1156,3 +1156,215 @@
   padding-top: 0.3rem;
   border-top: 1px dashed var(--border);
 }
+
+/* ── Mobile day agenda (≤600px) ───────────────────────────────── */
+.mobileAgenda {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mobileDayStrip {
+  display: flex;
+  gap: 0.375rem;
+  overflow-x: auto;
+  padding: 0.125rem 0.125rem 0.5rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.mobileDayStrip::-webkit-scrollbar {
+  display: none;
+}
+
+.mobileDayBtn {
+  flex: 1 0 44px;
+  min-width: 44px;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  padding: 0.375rem 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease-out), background 160ms var(--ease-out);
+}
+
+.mobileDayBtn:hover {
+  border-color: var(--border-glow);
+}
+
+.mobileDayBtnActive {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+  color: var(--text-primary);
+}
+
+.mobileDayBtnToday .mobileDayNumber {
+  color: var(--accent);
+}
+
+.mobileDayName {
+  font-size: 0.625rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.mobileDayNumber {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.mobileDayCount {
+  min-height: 0.75rem;
+  font-size: 0.625rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.mobileDayHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+}
+
+.mobileDayTitle {
+  margin: 0;
+  font-family: 'Playfair Display', serif;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.mobileDaySubtitle {
+  margin: 0.125rem 0 0;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.mobilePrimaryBtn {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--bg-root);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mobilePrimaryBtn:hover {
+  background: var(--accent-hover);
+}
+
+.mobileEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 2.5rem 1rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  text-align: center;
+}
+
+.mobileEmpty p {
+  margin: 0;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.mobileCitaList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.mobileCitaCard {
+  width: 100%;
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: left;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+}
+
+.mobileCitaCard:hover {
+  border-color: var(--border-glow);
+  background: var(--bg-elevated);
+}
+
+.mobileCitaTime {
+  flex: 0 0 58px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.mobileCitaBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.mobileCitaTitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobileCitaServices {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobileCitaMeta {
+  font-size: 0.6875rem;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobileCitaStatus {
+  flex: 0 0 auto;
+  padding: 0.1875rem 0.4375rem;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  font-weight: 700;
+  white-space: nowrap;
+}

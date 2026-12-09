@@ -1,12 +1,12 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Button, Skeleton } from '@pos-final/ui';
+import { Button, Skeleton, DataTable, DataTableActionButton, StatusBadge } from '@pos-final/ui';
+import type { DataTableColumn } from '@pos-final/ui';
 import { Rol, type IUser } from '@pos-final/types';
 import api from '../services/api.js';
 import SalonSwitcher from '../components/SalonSwitcher.js';
 import PaginationBar from '../components/PaginationBar.js';
-import TableSkeleton from '../components/TableSkeleton.js';
 import { extractApiErrorMessage } from '../utils/apiErrors.js';
 import { formatCalendarDate, formatCurrency } from '../utils/format.js';
 import styles from './ClientesPage.module.css';
@@ -323,6 +323,99 @@ const ClientesPage: React.FC = () => {
   };
 
   /* ── Animation variants ── */
+
+  const clienteColumns: DataTableColumn<Cliente>[] = [
+    {
+      key: 'nombre',
+      header: 'Cliente',
+      isTitle: true,
+      render: (cliente) => (
+        <span style={{ fontWeight: 600 }}>{cliente.nombre}</span>
+      ),
+    },
+    {
+      key: 'telefono',
+      header: 'Teléfono',
+      mobileLabel: 'Teléfono',
+      render: (cliente) => formatPhone(cliente.telefono),
+    },
+    {
+      key: 'cedula',
+      header: 'Cédula',
+      mobileHidden: true,
+      width: '130px',
+      render: (cliente) => (
+        <span style={{ color: 'var(--text-secondary)', fontFamily: 'monospace', fontSize: '0.75rem' }}>
+          {cliente.cedula || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'email',
+      header: 'Email',
+      mobileHidden: true,
+      render: (cliente) => (
+        <span style={{ color: 'var(--text-secondary)' }}>{cliente.email || '—'}</span>
+      ),
+    },
+    {
+      key: 'visitas',
+      header: 'Visitas',
+      align: 'center',
+      width: '92px',
+      mobileLabel: 'Visitas',
+      render: (cliente) => (
+        <StatusBadge tone={cliente.visitas > 0 ? 'info' : 'neutral'} dot={false}>
+          {cliente.visitas}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'estado',
+      header: 'Estado',
+      width: '105px',
+      mobileLabel: 'Estado',
+      render: (cliente) => (
+        <StatusBadge tone={cliente.activo ? 'success' : 'neutral'}>
+          {cliente.activo ? 'Activo' : 'Inactivo'}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: 'creado',
+      header: 'Creado',
+      mobileHidden: true,
+      width: '110px',
+      render: (cliente) => (
+        <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+          {formatDate(cliente.creadoEn)}
+        </span>
+      ),
+    },
+    {
+      key: 'modificado',
+      header: 'Modificado',
+      mobileHidden: true,
+      width: '110px',
+      render: (cliente) => (
+        <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+          {formatDate(cliente.actualizadoEn)}
+        </span>
+      ),
+    },
+    {
+      key: 'nacimiento',
+      header: 'Nacimiento',
+      mobileHidden: true,
+      width: '120px',
+      render: (cliente) => (
+        <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+          {formatCalendarDate(cliente.fechaNacimiento, { day: '2-digit', month: '2-digit', year: 'numeric' })}
+        </span>
+      ),
+    },
+  ];
+
   const containerVariants = {
     hidden: { opacity: 0 },
     show: {
@@ -428,32 +521,36 @@ const ClientesPage: React.FC = () => {
             </div>
           )}
 
-          {/* ── Content ── */}
-          {loading ? (
-            <TableSkeleton
-              columns={['Nombre', 'Teléfono', 'Cédula', 'Email', 'Visitas', 'Creado', 'Modificado', 'Nacimiento', 'Acciones']}
-              rows={5}
-            />
-          ) : error ? (
-            <RenderError error={error} onRetry={fetchClientes} />
-          ) : filteredClientes.length === 0 ? (
-            <RenderEmpty
-              search={search}
-              onCreate={openCreate}
-            />
-          ) : (
-            <>
-              <RenderTable
-                clientes={filteredClientes}
-                containerVariants={containerVariants}
-                itemVariants={itemVariants}
-                onDetail={openDetail}
-                onEdit={openEdit}
-                onToggleActivo={handleToggleActivo}
-                togglingId={togglingId}
-              />
-
-              {/* ── Pagination controls ── */}
+          {/* ── Content (sistema único de tablas) ── */}
+          <DataTable<Cliente>
+            ariaLabel="Clientes"
+            columns={clienteColumns}
+            rows={filteredClientes}
+            getRowId={(cliente) => cliente.id}
+            loading={loading}
+            error={error ? <RenderError error={error} onRetry={fetchClientes} /> : undefined}
+            empty={<RenderEmpty search={search} onCreate={openCreate} />}
+            actions={{
+              header: 'Acciones',
+              render: (cliente) => (
+                <>
+                  <DataTableActionButton onClick={() => openDetail(cliente)}>
+                    Ver
+                  </DataTableActionButton>
+                  <DataTableActionButton onClick={() => openEdit(cliente)}>
+                    Editar
+                  </DataTableActionButton>
+                  <DataTableActionButton
+                    variant={cliente.activo ? 'danger' : 'primary'}
+                    onClick={() => handleToggleActivo(cliente)}
+                    disabled={togglingId === cliente.id}
+                  >
+                    {cliente.activo ? 'Desactivar' : 'Activar'}
+                  </DataTableActionButton>
+                </>
+              ),
+            }}
+            footer={
               <PaginationBar
                 page={page}
                 totalPages={meta.totalPages}
@@ -462,8 +559,8 @@ const ClientesPage: React.FC = () => {
                 onPrev={() => setPage((p) => p - 1)}
                 onNext={() => setPage((p) => p + 1)}
               />
-            </>
-          )}
+            }
+          />
 
       {/* ── Create Modal ── */}
       <AnimatePresence>
@@ -522,24 +619,15 @@ interface RenderErrorProps {
 }
 
 const RenderError: React.FC<RenderErrorProps> = ({ error, onRetry }) => (
-  <div className={styles.tableWrapper}>
-    <div className={styles.emptyState}>
-      <span className={styles.emptyIcon}>⚠️</span>
-      <p
-        style={{
-          fontFamily: "'DM Sans', sans-serif",
-          fontSize: '0.875rem',
-          color: 'var(--danger)',
-          marginBottom: '1rem',
-        }}
-      >
-        {error}
-      </p>
-      <Button variant="secondary" size="sm" onClick={onRetry}>
-        Reintentar
-      </Button>
-    </div>
-  </div>
+  <>
+    <span className={styles.emptyIcon} aria-hidden="true">⚠️</span>
+    <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '0.875rem', color: 'var(--danger)' }}>
+      {error}
+    </p>
+    <Button variant="secondary" size="sm" onClick={onRetry}>
+      Reintentar
+    </Button>
+  </>
 );
 
 /* ================================================================ */
@@ -552,159 +640,28 @@ interface RenderEmptyProps {
 }
 
 const RenderEmpty: React.FC<RenderEmptyProps> = ({ search, onCreate }) => (
-  <div className={styles.tableWrapper}>
+  <>
     {search.trim() ? (
-      <div className={styles.emptyState}>
-        <span className={styles.emptyIcon}>🔍</span>
-        <p
-          style={{
-            fontFamily: "'DM Sans', sans-serif",
-            fontSize: '0.875rem',
-            color: 'var(--text-secondary)',
-          }}
-        >
+      <>
+        <span className={styles.emptyIcon} aria-hidden="true">🔍</span>
+        <p style={{ fontFamily: "'DM Sans', sans-serif", fontSize: '0.875rem' }}>
           No se encontraron clientes para «{search}»
         </p>
-      </div>
+      </>
     ) : (
-      <div className={styles.emptyState}>
-        <span className={styles.emptyIcon}>👤</span>
+      <>
+        <span className={styles.emptyIcon} aria-hidden="true">👤</span>
         <h3 className={styles.emptyTitle}>No hay clientes registrados</h3>
         <p className={styles.emptySubtitle}>
           Agregá tu primer cliente para empezar a gestionar tus citas y
           servicios. Podrás ver su historial y preferencias.
         </p>
-        <motion.button
-          style={primaryBtnStyle}
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.97 }}
-          onClick={onCreate}
-        >
+        <button type="button" style={primaryBtnStyle} onClick={onCreate}>
           Crear primer cliente
-        </motion.button>
-      </div>
+        </button>
+      </>
     )}
-  </div>
-);
-
-/* ================================================================ */
-/*  SUB-COMPONENT: Client Table                                       */
-/* ================================================================ */
-
-interface RenderTableProps {
-  clientes: Cliente[];
-  containerVariants: typeof defaultVariants;
-  itemVariants: typeof defaultVariants;
-  onDetail: (c: Cliente) => void;
-  onEdit: (c: Cliente) => void;
-  onToggleActivo: (c: Cliente) => void;
-  togglingId: number | null;
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const defaultVariants: any = {};
-
-const RenderTable: React.FC<RenderTableProps> = ({
-  clientes,
-  containerVariants,
-  itemVariants,
-  onDetail,
-  onEdit,
-  onToggleActivo,
-  togglingId,
-}) => (
-  <motion.div
-    className={styles.tableWrapper}
-    variants={containerVariants}
-    initial="hidden"
-    animate="show"
-    style={{ overflowX: 'auto' }}
-  >
-    <table className={styles.table}>
-      <thead className={styles.tableHead}>
-        <tr>
-          <th>Nombre</th>
-          <th>Teléfono</th>
-          <th>Cédula</th>
-          <th>Email</th>
-          <th>Visitas</th>
-          <th>Creado</th>
-          <th>Modificado</th>
-          <th>Nacimiento</th>
-          <th>Acciones</th>
-        </tr>
-      </thead>
-      <tbody>
-        {clientes.map((cliente) => (
-          <motion.tr
-            key={cliente.id}
-            className={styles.tableRow}
-            variants={itemVariants}
-          >
-            <td style={{ fontWeight: 500 }} data-label="Nombre">{cliente.nombre}</td>
-            <td data-label="Teléfono">{formatPhone(cliente.telefono)}</td>
-            <td style={{ color: 'var(--text-secondary)', fontFamily: 'monospace', fontSize: '0.8125rem' }} data-label="Cédula">
-              {cliente.cedula || '—'}
-            </td>
-            <td style={{ color: 'var(--text-secondary)' }} data-label="Email">
-              {cliente.email || '—'}
-            </td>
-            <td data-label="Visitas">
-              <span
-                className={`${styles.visitsBadge} ${
-                  cliente.visitas === 0 ? styles.visitsBadgeZero : ''
-                }`}
-              >
-                {cliente.visitas}
-              </span>
-            </td>
-            <td style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }} data-label="Creado">
-              {formatDate(cliente.creadoEn)}
-            </td>
-            <td style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }} data-label="Modificado">
-              {formatDate(cliente.actualizadoEn)}
-            </td>
-            <td style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', whiteSpace: 'nowrap' }} data-label="Nacimiento">
-              {formatCalendarDate(cliente.fechaNacimiento, { day: '2-digit', month: '2-digit', year: 'numeric' })}
-            </td>
-            <td data-label="Acciones">
-              <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-                <button
-                  className={styles.actionBtn}
-                  onClick={() => onDetail(cliente)}
-                  title="Ver detalle"
-                  aria-label="Ver detalle"
-                >
-                  👁️
-                </button>
-                <button
-                  className={styles.actionBtn}
-                  onClick={() => onEdit(cliente)}
-                  title="Editar"
-                  aria-label="Editar"
-                >
-                  ✏️
-                </button>
-                {/* Toggle Activo/Inactivo (soft-delete): los clientes con historial
-                    no se eliminan, se desactivan. */}
-                <div className={styles.toggleWrapper}>
-                  <button
-                    className={`${styles.toggle} ${cliente.activo ? styles.toggleActive : ''}`}
-                    onClick={() => onToggleActivo(cliente)}
-                    disabled={togglingId === cliente.id}
-                    aria-label={cliente.activo ? 'Desactivar cliente' : 'Activar cliente'}
-                    title={cliente.activo ? 'Desactivar (inactivo)' : 'Activar (activo)'}
-                  >
-                    <span className={styles.toggleKnob} />
-                  </button>
-                </div>
-              </div>
-            </td>
-          </motion.tr>
-        ))}
-      </tbody>
-    </table>
-  </motion.div>
+  </>
 );
 
 /* ================================================================ */

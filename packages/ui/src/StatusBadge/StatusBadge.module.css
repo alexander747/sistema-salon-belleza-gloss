@@ -1,0 +1,82 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0.1875rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: 0 0 auto;
+}
+
+.success {
+  color: #58c982;
+  background: rgba(88, 201, 130, 0.12);
+  border-color: rgba(88, 201, 130, 0.28);
+}
+
+.danger {
+  color: #e0556a;
+  background: rgba(224, 85, 106, 0.12);
+  border-color: rgba(224, 85, 106, 0.28);
+}
+
+.warning {
+  color: #d4a853;
+  background: rgba(212, 168, 83, 0.12);
+  border-color: rgba(212, 168, 83, 0.28);
+}
+
+.info {
+  color: #6aa9e0;
+  background: rgba(106, 169, 224, 0.12);
+  border-color: rgba(106, 169, 224, 0.28);
+}
+
+.neutral {
+  color: var(--text-secondary, #8c8894);
+  background: rgba(140, 136, 148, 0.12);
+  border-color: rgba(140, 136, 148, 0.28);
+}
+
+/* Light theme: the neon-ish dark-theme tones are too pale on white. */
+:global([data-theme="light"]) .success {
+  color: #2e7d32;
+  background: rgba(46, 125, 50, 0.1);
+  border-color: rgba(46, 125, 50, 0.28);
+}
+
+:global([data-theme="light"]) .danger {
+  color: #b42318;
+  background: rgba(180, 35, 24, 0.08);
+  border-color: rgba(180, 35, 24, 0.24);
+}
+
+:global([data-theme="light"]) .warning {
+  color: #8a6415;
+  background: rgba(138, 100, 21, 0.1);
+  border-color: rgba(138, 100, 21, 0.26);
+}
+
+:global([data-theme="light"]) .info {
+  color: #1d4ed8;
+  background: rgba(29, 78, 216, 0.08);
+  border-color: rgba(29, 78, 216, 0.22);
+}
+
+:global([data-theme="light"]) .neutral {
+  color: #4b5563;
+  background: rgba(75, 85, 99, 0.08);
+  border-color: rgba(75, 85, 99, 0.22);
+}

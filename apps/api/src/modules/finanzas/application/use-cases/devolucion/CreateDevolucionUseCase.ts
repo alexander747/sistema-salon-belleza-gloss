@@ -10,7 +10,8 @@ import { ClienteEntity } from '../../../../../infrastructure/persistence/entitie
 import { MetodoPago } from '../../../../../infrastructure/persistence/entities/MetodoPago';
 import { AppDataSource } from '../../../../../shared/database';
 import { verificarCajaAbierta } from '../../services/verificarCajaAbierta';
-import { NotFoundError, UnprocessableEntityError, ValidationError } from '../../../../../shared/errors';
+import { UnprocessableEntityError, ValidationError } from '../../../../../shared/errors';
+import { assertSalonResource } from '../../../../../shared/tenant';
 
 export interface CreateDevolucionInput {
   salonId: number;
@@ -67,10 +68,11 @@ export class CreateDevolucionUseCase {
 
     try {
       // ── 1. Registro de referencia (montoPendiente + clienteId) ──
-      const registro = await this.registroRepo.findById(input.registroServicioId);
-      if (!registro) {
-        throw new NotFoundError('Registro no encontrado');
-      }
+      const registro = assertSalonResource(
+        await this.registroRepo.findById(input.registroServicioId),
+        input.salonId,
+        'Registro no encontrado',
+      );
 
       // Un registro ANULADO ya fue revertido por AnularRegistroUseCase: deuda a 0,
       // stock repuesto y líneas de producto eliminadas. Una devolución encima

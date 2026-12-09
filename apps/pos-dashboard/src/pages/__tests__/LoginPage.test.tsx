@@ -31,8 +31,17 @@ function loginResponse(rol: Rol) {
 async function submitLogin(rol: Rol) {
   mockPost.mockResolvedValue(loginResponse(rol));
   render(<LoginPage />);
+  // The form no longer ships with demo credentials prefilled.
+  fireEvent.change(screen.getByLabelText(/email/i), {
+    target: { value: 'duena@salon.com' },
+  });
+  fireEvent.change(screen.getByLabelText(/^Contraseña/i), {
+    target: { value: 'unaClaveSegura1' },
+  });
   fireEvent.click(screen.getByRole('button', { name: /ingresar/i }));
-  await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/auth/login', expect.anything()));
+  await waitFor(() =>
+    expect(mockPost).toHaveBeenCalledWith('/auth/login', expect.anything(), expect.anything()),
+  );
 }
 
 describe('LoginPage — landing por rol tras login', () => {
@@ -40,6 +49,12 @@ describe('LoginPage — landing por rol tras login', () => {
     mockPost.mockReset();
     mockNavigate.mockReset();
     localStorage.clear();
+  });
+
+  it('no precarga credenciales de test en producción', () => {
+    render(<LoginPage />);
+    expect((screen.getByLabelText(/email/i) as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText(/^Contraseña/i) as HTMLInputElement).value).toBe('');
   });
 
   it('MANICURISTA aterriza en /finanzas', async () => {

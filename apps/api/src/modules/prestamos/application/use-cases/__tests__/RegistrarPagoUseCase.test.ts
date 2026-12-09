@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { RegistrarPagoUseCase } from '../RegistrarPagoUseCase';
-import { ValidationError } from '../../../../../shared/errors';
+import { NotFoundError, ValidationError } from '../../../../../shared/errors';
 
 // ── Mocks ──────────────────────────────────────────────────────
 const mockPrestamoRepo = {
@@ -45,7 +45,7 @@ describe('RegistrarPagoUseCase (Rule C)', () => {
   });
 
   it('persiste metodoPago EFECTIVO y la caja abierta para sumarlo al arqueo (INFLOW)', async () => {
-    await useCase.execute({ prestamoId: 7, monto: 30000 });
+    await useCase.execute({ salonId: 1, prestamoId: 7, monto: 30000 });
 
     expect(mockCajaRepo.findAbiertaBySalonYFecha).toHaveBeenCalledWith(
       1,
@@ -57,7 +57,7 @@ describe('RegistrarPagoUseCase (Rule C)', () => {
   });
 
   it('respeta un metodoPago explícito (TRANSFERENCIA)', async () => {
-    await useCase.execute({ prestamoId: 7, monto: 30000, metodoPago: 'TRANSFERENCIA' as never });
+    await useCase.execute({ salonId: 1, prestamoId: 7, monto: 30000, metodoPago: 'TRANSFERENCIA' as never });
 
     expect(mockPagoRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ metodoPago: 'TRANSFERENCIA' }),
@@ -67,20 +67,29 @@ describe('RegistrarPagoUseCase (Rule C)', () => {
   it('cajaId null cuando no hay caja abierta (no se inventa caja)', async () => {
     mockCajaRepo.findAbiertaBySalonYFecha.mockResolvedValue(null);
 
-    await useCase.execute({ prestamoId: 7, monto: 30000 });
+    await useCase.execute({ salonId: 1, prestamoId: 7, monto: 30000 });
 
     expect(mockPagoRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ cajaId: null }),
     );
   });
 
+  it('rechaza un préstamo de otro salón (404) sin registrar pago', async () => {
+    await expect(
+      useCase.execute({ salonId: 2, prestamoId: 7, monto: 30000 }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    expect(mockPagoRepo.create).not.toHaveBeenCalled();
+    expect(mockPrestamoRepo.update).not.toHaveBeenCalled();
+  });
+
   it('rechaza monto no positivo sin registrar pago', async () => {
-    await expect(useCase.execute({ prestamoId: 7, monto: 0 })).rejects.toBeInstanceOf(ValidationError);
+    await expect(useCase.execute({ salonId: 1, prestamoId: 7, monto: 0 })).rejects.toBeInstanceOf(ValidationError);
     expect(mockPagoRepo.create).not.toHaveBeenCalled();
   });
 
   it('actualiza el saldo pendiente tras el pago', async () => {
-    const result = await useCase.execute({ prestamoId: 7, monto: 30000 });
+    const result = await useCase.execute({ salonId: 1, prestamoId: 7, monto: 30000 });
 
     expect(mockPrestamoRepo.update).toHaveBeenCalledWith(
       7,

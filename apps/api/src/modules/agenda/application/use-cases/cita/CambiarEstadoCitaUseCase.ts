@@ -5,11 +5,13 @@ import { verificarCajaAbierta } from '../../../../finanzas/application/services/
 import { CitaDTO } from '../../dtos/CitaDTO';
 import { validarTransicion } from '../../../domain/state-machine';
 import { EstadoCita } from '../../../../../infrastructure/persistence/entities/CitaEntity';
-import { NotFoundError, UnprocessableEntityError } from '../../../../../shared/errors';
+import { assertSalonResource } from '../../../../../shared/tenant';
+import { UnprocessableEntityError } from '../../../../../shared/errors';
 import { getColombiaDateString } from '../../../../../shared/colombia-date';
 
 export interface CambiarEstadoCitaInput {
   id: number;
+  salonId: number;
   estado: EstadoCita;
   usuarioId?: number;
 }
@@ -22,10 +24,11 @@ export class CambiarEstadoCitaUseCase {
   ) {}
 
   async execute(input: CambiarEstadoCitaInput): Promise<CitaDTO> {
-    const cita = await this.citaRepo.findById(input.id);
-    if (!cita) {
-      throw new NotFoundError('Cita no encontrada');
-    }
+    const cita = assertSalonResource(
+      await this.citaRepo.findById(input.id),
+      input.salonId,
+      'Cita no encontrada',
+    );
 
     if (!validarTransicion(cita.estado, input.estado)) {
       throw new UnprocessableEntityError(

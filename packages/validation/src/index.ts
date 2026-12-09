@@ -1,6 +1,11 @@
-export { loginSchema, refreshSchema, createUsuarioSchema } from './auth.schema.js';
-export type { LoginInput, RefreshInput } from './auth.schema.js';
-export { createSalonSchema, updateSalonSchema, updateSaldoInicialCajaSchema } from './salon.schema.js';
+export { loginSchema, refreshSchema, createUsuarioSchema, changePasswordSchema } from './auth.schema.js';
+export type { LoginInput, RefreshInput, ChangePasswordInput } from './auth.schema.js';
+export {
+  createSalonSchema,
+  updateSalonSchema,
+  updateSalonSettingsSchema,
+  updateSaldoInicialCajaSchema,
+} from './salon.schema.js';
 export type { CreateSalonInput, UpdateSaldoInicialCajaInput } from './salon.schema.js';
 export { paginationSchema, idParamSchema } from './common.schema.js';
 export type { PaginationInput } from './common.schema.js';

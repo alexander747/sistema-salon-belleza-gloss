@@ -187,4 +187,20 @@ describe('AnularRegistroUseCase', () => {
     expect(mockCajaRepo.findById).not.toHaveBeenCalled();
     expect(mockRegistroRepo.update).toHaveBeenCalled();
   });
+
+  it('no permite anular un registro de otro salón (404, sin escrituras)', async () => {
+    mockRegistroRepo.findById.mockResolvedValue({
+      id: 1,
+      salonId: 2,
+      clienteId: 1,
+      montoPendiente: 0,
+      estaPagadaEmpleada: false,
+      productosVendidos: [],
+      cajaId: null,
+    });
+
+    await expect(useCase.execute({ id: 1, salonId: 1 })).rejects.toBeInstanceOf(NotFoundError);
+    expect(mockRegistroRepo.update).not.toHaveBeenCalled();
+    expect(mockClienteRepo.update).not.toHaveBeenCalled();
+  });
 });

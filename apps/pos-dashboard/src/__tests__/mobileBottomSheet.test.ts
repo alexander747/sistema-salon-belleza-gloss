@@ -19,7 +19,7 @@ describe('utilidad bottom-sheet global (globals.css)', () => {
     expect(globalsCss).toContain('.mobileBottomSheetContent');
   });
 
-  it('aplica el bottom-sheet SOLO ≤600px (media query)', () => {
+  it('aplica el top-sheet SOLO ≤600px (media query)', () => {
     const mqIndex = globalsCss.indexOf('@media (max-width: 600px)');
     expect(mqIndex).toBeGreaterThan(-1);
     const nextMq = globalsCss.indexOf('@media', mqIndex + 1);
@@ -27,8 +27,8 @@ describe('utilidad bottom-sheet global (globals.css)', () => {
       nextMq === -1 ? globalsCss.slice(mqIndex) : globalsCss.slice(mqIndex, nextMq);
 
     expect(mobileBlock).toContain('.mobileBottomSheet');
-    expect(mobileBlock).toContain('align-items: flex-end');
+    expect(mobileBlock).toContain('align-items: flex-start');
     expect(mobileBlock).toContain('max-width: 100% !important');
-    expect(mobileBlock).toContain('max-height: 92vh');
+    expect(mobileBlock).toContain('max-height: 94vh');
   });
 });

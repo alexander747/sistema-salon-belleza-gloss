@@ -9,17 +9,23 @@ describe('AuthController', () => {
   let mockLoginUseCase: { execute: ReturnType<typeof vi.fn> };
   let mockRefreshUseCase: { execute: ReturnType<typeof vi.fn> };
   let mockGetCurrentUserUseCase: { execute: ReturnType<typeof vi.fn> };
+  let mockLogoutUseCase: { execute: ReturnType<typeof vi.fn> };
+  let mockChangePasswordUseCase: { execute: ReturnType<typeof vi.fn> };
   let next: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     mockLoginUseCase = { execute: vi.fn() };
     mockRefreshUseCase = { execute: vi.fn() };
     mockGetCurrentUserUseCase = { execute: vi.fn() };
+    mockLogoutUseCase = { execute: vi.fn() };
+    mockChangePasswordUseCase = { execute: vi.fn() };
     next = vi.fn();
     controller = new AuthController(
       mockLoginUseCase as never,
       mockRefreshUseCase as never,
       mockGetCurrentUserUseCase as never,
+      mockLogoutUseCase as never,
+      mockChangePasswordUseCase as never,
     );
   });
 
@@ -60,6 +66,48 @@ describe('AuthController', () => {
 
       expect(next).toHaveBeenCalledWith(error);
       expect(res.status).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('changePassword', () => {
+    it('delegates to the use case and returns 204', async () => {
+      mockChangePasswordUseCase.execute.mockResolvedValue(undefined);
+      const req = {
+        user: { id: 4 },
+        body: { currentPassword: 'actualSegura1', newPassword: 'nuevaSegura123' },
+      } as unknown as Request;
+      const res = {
+        status: vi.fn().mockReturnThis(),
+        json: vi.fn(),
+      } as unknown as Response;
+
+      await controller.changePassword(req, res, next);
+
+      expect(mockChangePasswordUseCase.execute).toHaveBeenCalledWith(
+        4,
+        'actualSegura1',
+        'nuevaSegura123',
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(next).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('logout', () => {
+    it('revokes the refresh family and returns 204', async () => {
+      mockLogoutUseCase.execute.mockResolvedValue(undefined);
+      const req = { user: { id: 1 } } as Request;
+      const res = {
+        status: vi.fn().mockReturnThis(),
+        json: vi.fn(),
+      } as unknown as Response;
+
+      await controller.logout(req, res, next);
+
+      expect(mockLogoutUseCase.execute).toHaveBeenCalledWith(1);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(null);
+      expect(next).not.toHaveBeenCalled();
     });
   });
 

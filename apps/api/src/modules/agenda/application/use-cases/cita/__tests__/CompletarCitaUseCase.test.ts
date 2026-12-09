@@ -140,7 +140,7 @@ describe('CompletarCitaUseCase', () => {
 
     useCase = buildUseCase(repo);
 
-    await expect(useCase.execute({ id: 1, usuarioId: 2 })).rejects.toThrow(CajaCerradaError);
+    await expect(useCase.execute({ id: 1, salonId: 3, usuarioId: 2 })).rejects.toThrow(CajaCerradaError);
 
     // La regla de oro corre contra el salonId de la cita y NO se persiste nada
     expect(repo.cajaRepo.findAbiertaBySalonYFecha).toHaveBeenCalledWith(
@@ -161,7 +161,7 @@ describe('CompletarCitaUseCase', () => {
 
     useCase = buildUseCase(repo);
 
-    const result = await useCase.execute({ id: 1, usuarioId: 2 });
+    const result = await useCase.execute({ id: 1, salonId: 3, usuarioId: 2 });
 
     // Sin registro → CitaDTO pelado (compatibilidad legacy), sin transacción
     expect(repo.citaRepo.cambiarEstado).toHaveBeenCalledWith(1, EstadoCita.COMPLETADA, {
@@ -188,6 +188,7 @@ describe('CompletarCitaUseCase', () => {
 
     const result = await useCase.execute({
       id: 1,
+      salonId: 3,
       usuarioId: 2,
       registro: makeRegistroPayload(),
     });
@@ -229,7 +230,7 @@ describe('CompletarCitaUseCase', () => {
     useCase = buildUseCase(repo);
 
     await expect(
-      useCase.execute({ id: 1, usuarioId: 2, registro: makeRegistroPayload() }),
+      useCase.execute({ id: 1, salonId: 3, usuarioId: 2, registro: makeRegistroPayload() }),
     ).rejects.toThrow('fallo registro');
 
     expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
@@ -250,7 +251,7 @@ describe('CompletarCitaUseCase', () => {
     useCase = buildUseCase(repo);
 
     await expect(
-      useCase.execute({ id: 1, usuarioId: 2, registro: makeRegistroPayload() }),
+      useCase.execute({ id: 1, salonId: 3, usuarioId: 2, registro: makeRegistroPayload() }),
     ).rejects.toThrow('db caída');
 
     expect(mockQueryRunner.rollbackTransaction).toHaveBeenCalledTimes(1);
@@ -267,7 +268,7 @@ describe('CompletarCitaUseCase', () => {
     useCase = buildUseCase(repo);
 
     await expect(
-      useCase.execute({ id: 1, usuarioId: 2, registro: makeRegistroPayload() }),
+      useCase.execute({ id: 1, salonId: 3, usuarioId: 2, registro: makeRegistroPayload() }),
     ).rejects.toThrow(UnprocessableEntityError);
 
     // Nada se escribió: ni registro, ni estado, ni transacción abierta
@@ -286,7 +287,7 @@ describe('CompletarCitaUseCase', () => {
     useCase = buildUseCase(repo);
 
     await expect(
-      useCase.execute({ id: 1, usuarioId: 2, registro: makeRegistroPayload() }),
+      useCase.execute({ id: 1, salonId: 3, usuarioId: 2, registro: makeRegistroPayload() }),
     ).rejects.toThrow(UnprocessableEntityError);
 
     expect(createRegistroUseCase.execute).not.toHaveBeenCalled();
@@ -299,8 +300,19 @@ describe('CompletarCitaUseCase', () => {
 
     useCase = buildUseCase(repo);
 
-    await expect(useCase.execute({ id: 999 })).rejects.toThrow(NotFoundError);
+    await expect(useCase.execute({ id: 999, salonId: 3 })).rejects.toThrow(NotFoundError);
     expect(repo.cajaRepo.findAbiertaBySalonYFecha).not.toHaveBeenCalled();
+  });
+
+  it('no permite completar una cita de otro salón (404, sin venta)', async () => {
+    const repo = mocks();
+    repo.citaRepo.findById.mockResolvedValue(makeMockCita(EstadoCita.CONFIRMADA, { salonId: 2 }));
+
+    useCase = buildUseCase(repo);
+
+    await expect(useCase.execute({ id: 1, salonId: 3 })).rejects.toThrow(NotFoundError);
+    expect(repo.cajaRepo.findAbiertaBySalonYFecha).not.toHaveBeenCalled();
+    expect(createRegistroUseCase.execute).not.toHaveBeenCalled();
   });
 
   describe('fechaHora (backfill) — caja por la fecha de negocio', () => {
@@ -315,7 +327,7 @@ describe('CompletarCitaUseCase', () => {
 
       useCase = buildUseCase(repo);
 
-      await useCase.execute({ id: 1, usuarioId: 2 });
+      await useCase.execute({ id: 1, salonId: 3, usuarioId: 2 });
 
       expect(repo.cajaRepo.findAbiertaBySalonYFecha).toHaveBeenCalledWith(3, '2026-08-16');
     });
@@ -339,6 +351,7 @@ describe('CompletarCitaUseCase', () => {
 
       await useCase.execute({
         id: 1,
+        salonId: 3,
         usuarioId: 2,
         registro: makeRegistroPayload({ fechaHora: '2026-08-16T15:00:00.000Z' }),
       });
@@ -371,6 +384,7 @@ describe('CompletarCitaUseCase', () => {
 
       await useCase.execute({
         id: 1,
+        salonId: 3,
         usuarioId: 2,
         registro: makeRegistroPayload(),
       });
