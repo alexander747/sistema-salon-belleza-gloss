@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { type IUser } from '@pos-final/types';
+import { Rol, type IUser } from '@pos-final/types';
 import api from '../services/api.js';
 import { prestamoService, type Prestamo, type PagoPrestamo } from '../services/prestamoService.js';
 import SalonSwitcher from '../components/SalonSwitcher.js';
@@ -87,9 +87,9 @@ const PrestamosPage: React.FC = () => {
   const [submittingPago, setSubmittingPago] = useState(false);
 
   const salonId = useMemo(() => {
-    const stored = localStorage.getItem('xSalonId');
-    if (stored) return Number(stored);
-    if (user?.salonId) return user.salonId;
+    const stored = Number(localStorage.getItem('xSalonId'));
+    if (Number.isInteger(stored) && stored > 0) return stored;
+    if (user?.salonId && user.salonId > 0) return user.salonId;
     return 1; // fallback
   }, [user]);
 
@@ -120,7 +120,7 @@ const PrestamosPage: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
-      const result = await prestamoService.getPrestamos({ limit: 100 });
+      const result = await prestamoService.getPrestamos(salonId, { limit: 100 });
       setPrestamos(result.data);
     } catch (err) {
       console.error('Error fetching prestamos:', err);
@@ -172,7 +172,7 @@ const PrestamosPage: React.FC = () => {
     setSubmitting(true);
     setError(null);
     try {
-      await prestamoService.createPrestamo({
+      await prestamoService.createPrestamo(salonId, {
         usuarioId: formTipo === 'empleado' ? (formUsuarioId || null) : null,
         nombreTercero: formTipo === 'tercero' ? formNombreTercero : null,
         monto: Number(formMonto),
@@ -199,7 +199,7 @@ const PrestamosPage: React.FC = () => {
 
   const openPagosModal = async (prestamoId: number) => {
     try {
-      const detalle = await prestamoService.getPrestamo(prestamoId);
+      const detalle = await prestamoService.getPrestamo(salonId, prestamoId);
       setSelectedPrestamo({
         id: detalle.id,
         pagos: detalle.pagos,
@@ -219,7 +219,7 @@ const PrestamosPage: React.FC = () => {
     setSubmittingPago(true);
     setError(null);
     try {
-      await prestamoService.registrarPago(showPagosModal, {
+      await prestamoService.registrarPago(salonId, showPagosModal, {
         monto: Number(pagoMonto),
         observacion: pagoObservacion || undefined,
       });
@@ -236,7 +236,7 @@ const PrestamosPage: React.FC = () => {
   const handleCancelar = async (id: number) => {
     if (!confirm('¿Estás segura de cancelar este préstamo?')) return;
     try {
-      await prestamoService.cancelarPrestamo(id);
+      await prestamoService.cancelarPrestamo(salonId, id);
       await fetchPrestamos();
     } catch (err: any) {
       setError(err?.response?.data?.error?.message ?? 'Error al cancelar préstamo');
@@ -398,7 +398,9 @@ const PrestamosPage: React.FC = () => {
           </p>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', justifyContent: 'flex-end' }}>
-          <SalonSwitcher userSalonId={salonId ?? 0} />
+          {user?.rol === Rol.SUPERADMIN && (
+            <SalonSwitcher userSalonId={salonId ?? 0} />
+          )}
           <button
             style={primaryBtnStyle}
             onClick={() => {

@@ -140,7 +140,7 @@ describe('FinanzasPage — tab Caja', () => {
     // Al activar el tab Caja el banner consulta el estado de caja al montar
     fireEvent.click(await screen.findByRole('button', { name: '💰 Caja' }));
     expect(await screen.findByText(/caja cerrada — abrir para vender/i)).toBeInTheDocument();
-    expect(mockGet).toHaveBeenCalledWith('/salones/1/caja/actual');
+    expect(mockGet).toHaveBeenCalledWith('/salones/1/caja/actual', { skipToast: true });
   });
 
   it('los tabs existentes siguen funcionando (Registros sigue presente)', async () => {

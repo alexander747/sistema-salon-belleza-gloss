@@ -84,8 +84,9 @@ jobs:
             git pull origin produccion
             # Copiar el .env si no existe (primera vez)
             if [ ! -f .env ]; then cp .env.production.example .env; fi
-            # Construir y levantar (--force-recreate caddy para que los cambios
-            # de Caddyfile/config montadas se apliquen siempre)
-            docker compose -f docker-compose.prod.yml up -d --build --force-recreate caddy
+            # Rebuild/recreate BOTH the API and the static apps. Recreating only
+            # caddy leaves old API/web images running, which produces exactly the
+            # kind of frontend/backend mismatch that breaks permissions and caja.
+            docker compose -f docker-compose.prod.yml up -d --build --force-recreate api dashboard superadmin caddy
             # Limpiar imágenes viejas
             docker image prune -f

@@ -37,6 +37,43 @@ export interface CajaDTO {
 
 export const CAJA_REFRESH_EVENT = 'caja-refresh';
 
+export interface CajaListMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+/**
+ * Accepts every shape the caja list has used:
+ *  - new normalized envelope `{ data: rows, meta }` (client interceptor output)
+ *  - legacy `{ ok: true, data: { data: rows, meta } }`
+ *  - a raw array
+ *  - an un-unwrapped envelope `{ success, data: rows, pagination }`
+ * This keeps Caja working during mixed frontend/backend deploys.
+ */
+export function parseCajaList(value: unknown): {
+  rows: CajaDTO[];
+  meta: CajaListMeta | null;
+} {
+  if (Array.isArray(value)) return { rows: value as CajaDTO[], meta: null };
+  if (!value || typeof value !== 'object') return { rows: [], meta: null };
+
+  const record = value as Record<string, unknown>;
+  if (Array.isArray(record.data)) {
+    const meta = (record.meta ?? record.pagination ?? null) as CajaListMeta | null;
+    return { rows: record.data as CajaDTO[], meta };
+  }
+  if (record.data && typeof record.data === 'object') {
+    const nested = parseCajaList(record.data);
+    const meta =
+      (record.meta ?? record.pagination ?? nested.meta ?? null) as CajaListMeta | null;
+    return { rows: nested.rows, meta };
+  }
+  return { rows: [], meta: null };
+}
+
+
 /** Notifica a banners/tabs de caja montados en otras páginas que recarguen su estado. */
 export function dispatchCajaRefresh(): void {
   window.dispatchEvent(new CustomEvent(CAJA_REFRESH_EVENT));
@@ -91,7 +128,7 @@ const CajaBanner: React.FC<CajaBannerProps> = ({ salonId, user, onNavigateToCaja
   const fetchCaja = useCallback(async () => {
     if (!salonId) return;
     try {
-      const { data } = await api.get(`/salones/${salonId}/caja/actual`);
+      const { data } = await api.get(`/salones/${salonId}/caja/actual`, { skipToast: true });
       setCaja(data?.data ?? null);
       setHoyCerrada(false);
     } catch {
@@ -102,10 +139,9 @@ const CajaBanner: React.FC<CajaBannerProps> = ({ salonId, user, onNavigateToCaja
         const { data: abiertas } = await api.get(
           `/salones/${salonId}/caja/cierres?estado=ABIERTA&limit=0`,
         );
-        const lista: Array<{ estado?: string }> = Array.isArray(abiertas?.data?.data)
-          ? abiertas.data.data
-          : [];
-        const count = lista.filter((c) => c.estado === 'ABIERTA').length;
+        const count = parseCajaList(abiertas).rows.filter(
+          (c) => c.estado === 'ABIERTA',
+        ).length;
         if (count > 0) {
           setPendientes(count);
           setHoyCerrada(false);
@@ -113,7 +149,7 @@ const CajaBanner: React.FC<CajaBannerProps> = ({ salonId, user, onNavigateToCaja
         }
         setPendientes(0);
         const { data: hist } = await api.get(`/salones/${salonId}/caja/cierres?page=1&limit=1`);
-        const cierres = Array.isArray(hist?.data?.data) ? hist.data.data : [];
+        const cierres = parseCajaList(hist).rows;
         setHoyCerrada(
           cierres.length > 0 &&
           cierres[0].estado === 'CERRADA' &&

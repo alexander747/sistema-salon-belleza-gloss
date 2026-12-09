@@ -69,7 +69,7 @@ function defaultApiMock(prestamos: unknown[] = [prestamoEmpleada, prestamoTercer
       return Promise.resolve({ data: [{ id: 1, nombre: 'María Torres' }] });
     }
     if (url.includes('/prestamos/')) {
-      // Detalle de préstamo (GET /salones/0/prestamos/:id)
+      // Detalle de préstamo (GET /salones/1/prestamos/:id)
       return Promise.resolve({ data: { ...prestamoEmpleada, pagos: [] } });
     }
     if (url.includes('/prestamos')) {
@@ -138,7 +138,7 @@ describe('PrestamosPage — listado, creación, pagos y cancelación', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crear préstamo' }));
 
     await waitFor(() => {
-      expect(mockPost).toHaveBeenCalledWith('/salones/0/prestamos', {
+      expect(mockPost).toHaveBeenCalledWith('/salones/1/prestamos', {
         usuarioId: 1,
         nombreTercero: null,
         monto: 200000,
@@ -169,7 +169,7 @@ describe('PrestamosPage — listado, creación, pagos y cancelación', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Crear préstamo' }));
 
     await waitFor(() => {
-      expect(mockPost).toHaveBeenCalledWith('/salones/0/prestamos', {
+      expect(mockPost).toHaveBeenCalledWith('/salones/1/prestamos', {
         usuarioId: null,
         nombreTercero: 'Juan Pérez',
         monto: 80000,
@@ -225,7 +225,7 @@ describe('PrestamosPage — listado, creación, pagos y cancelación', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Registrar pago' }));
 
     await waitFor(() => {
-      expect(mockPost).toHaveBeenCalledWith('/salones/0/prestamos/1/pagos', {
+      expect(mockPost).toHaveBeenCalledWith('/salones/1/prestamos/1/pagos', {
         monto: 50000,
         observacion: 'Pago en efectivo',
       });
@@ -246,7 +246,7 @@ describe('PrestamosPage — listado, creación, pagos y cancelación', () => {
     fireEvent.click(cancelarButtons[0]);
 
     await waitFor(() => {
-      expect(mockDelete).toHaveBeenCalledWith('/salones/0/prestamos/1');
+      expect(mockDelete).toHaveBeenCalledWith('/salones/1/prestamos/1');
     });
     expect(window.confirm).toHaveBeenCalled();
   }, 20000);

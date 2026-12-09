@@ -5,6 +5,7 @@ import { Box, Paper, Typography, TextField, Button, InputAdornment, IconButton }
 import { Visibility, VisibilityOff } from '@mui/icons-material';
 import { useTheme } from '@mui/material/styles';
 import api from '../services/api.js';
+import { Rol } from '@pos-final/types';
 import { defaultPageForRol } from '../utils/roles.js';
 
 const LoginPage: React.FC = () => {
@@ -25,6 +26,11 @@ const LoginPage: React.FC = () => {
       const { data } = await api.post('/auth/login', { email, password }, { skipToast: true });
       localStorage.setItem('accessToken', data.accessToken);
       localStorage.setItem('refreshToken', data.refreshToken);
+      // xSalonId is only for superadmin impersonation. A stale value would make
+      // an admin's requests target another salon and fail with 403.
+      if (data.user.rol !== Rol.SUPERADMIN) {
+        localStorage.removeItem('xSalonId');
+      }
       navigate(defaultPageForRol(data.user.rol));
     } catch (err: unknown) {
       if (err && typeof err === 'object' && 'response' in err) {

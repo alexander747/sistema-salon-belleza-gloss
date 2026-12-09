@@ -12,7 +12,7 @@ vi.mock('../../../services/api.js', () => ({
   default: { get: mockGet, post: mockPost },
 }));
 
-import CajaBanner, { getColombiaDateString } from '../CajaBanner';
+import CajaBanner, { getColombiaDateString, parseCajaList } from '../CajaBanner';
 
 const duena: IUser = {
   id: 2,
@@ -79,7 +79,7 @@ describe('CajaBanner', () => {
 
     expect(await screen.findByText(/Caja abierta/)).toBeInTheDocument();
     expect(screen.getByText(/50\.000/)).toBeInTheDocument();
-    expect(mockGet).toHaveBeenCalledWith('/salones/1/caja/actual');
+    expect(mockGet).toHaveBeenCalledWith('/salones/1/caja/actual', { skipToast: true });
   });
 
   it('muestra banner ámbar "Caja cerrada — Abrir para vender" cuando la API responde 404 CAJA_NO_ABIERTA', async () => {
@@ -209,5 +209,30 @@ describe('CajaBanner', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Ver caja' }));
     expect(onNav).toHaveBeenCalled();
+  });
+});
+
+describe('parseCajaList — compatibilidad de formatos', () => {
+  const rows = [{ id: 1, estado: 'ABIERTA' }];
+
+  it('acepta el sobre normalizado { data, meta }', () => {
+    const parsed = parseCajaList({ data: rows, meta: { page: 1, limit: 12, total: 1, totalPages: 1 } });
+    expect(parsed.rows).toEqual(rows);
+    expect(parsed.meta?.total).toBe(1);
+  });
+
+  it('acepta el formato legacy { ok, data: { data, meta } }', () => {
+    const parsed = parseCajaList({
+      ok: true,
+      data: { data: rows, meta: { page: 1, limit: 12, total: 1, totalPages: 1 } },
+    });
+    expect(parsed.rows).toEqual(rows);
+    expect(parsed.meta?.total).toBe(1);
+  });
+
+  it('acepta un array directo y devuelve lista vacía ante basura', () => {
+    expect(parseCajaList(rows).rows).toEqual(rows);
+    expect(parseCajaList({}).rows).toEqual([]);
+    expect(parseCajaList(null).rows).toEqual([]);
   });
 });

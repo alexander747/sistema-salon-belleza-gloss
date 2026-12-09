@@ -136,7 +136,7 @@ describe('CajaTab', () => {
 
     expect(await screen.findByText(/Caja cerrada/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Abrir' })).toBeInTheDocument();
-    expect(mockGet).toHaveBeenCalledWith('/salones/1/caja/actual');
+    expect(mockGet).toHaveBeenCalledWith('/salones/1/caja/actual', { skipToast: true });
     expect(mockGet).toHaveBeenCalledWith('/salones/1/caja/cierres?page=1&limit=12');
   });
 

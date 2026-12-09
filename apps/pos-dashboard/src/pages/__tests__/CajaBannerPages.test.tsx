@@ -118,6 +118,6 @@ describe('CajaBanner SOLO en el tab Caja (regla de oro)', () => {
     fireEvent.click(await screen.findByRole('button', { name: '💰 Caja' }));
 
     expect(await screen.findByText(/caja cerrada — abrir para vender/i)).toBeInTheDocument();
-    expect(mockGet).toHaveBeenCalledWith('/salones/1/caja/actual');
+    expect(mockGet).toHaveBeenCalledWith('/salones/1/caja/actual', { skipToast: true });
   });
 });

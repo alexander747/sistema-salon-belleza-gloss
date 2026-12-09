@@ -9,6 +9,7 @@ import {
   dispatchCajaRefresh,
   formatCurrency,
   getColombiaDateString,
+  parseCajaList,
   puedeGestionarCaja,
   type CajaDTO,
 } from './CajaBanner.js';
@@ -631,7 +632,7 @@ const CajaTab: React.FC<CajaTabProps> = ({ salonId, user }) => {
   const fetchCaja = useCallback(async () => {
     if (!salonId) return;
     try {
-      const { data } = await api.get(`/salones/${salonId}/caja/actual`);
+      const { data } = await api.get(`/salones/${salonId}/caja/actual`, { skipToast: true });
       setCaja(data?.data ?? null);
     } catch {
       // 404 CAJA_NO_ABIERTA → sin caja abierta
@@ -648,9 +649,11 @@ const CajaTab: React.FC<CajaTabProps> = ({ salonId, user }) => {
         const { data } = await api.get(
           `/salones/${salonId}/caja/cierres?page=${page}&limit=${ROWS_PER_PAGE}`,
         );
-        const payload = data?.data;
-        setCierres(payload?.data ?? []);
-        setCierresMeta(payload?.meta ?? { page: 1, limit: 12, total: 0, totalPages: 0 });
+        const parsed = parseCajaList(data);
+        setCierres(parsed.rows);
+        setCierresMeta(
+          parsed.meta ?? { page: 1, limit: 12, total: 0, totalPages: 0 },
+        );
       } catch {
         setCierres([]);
       }
@@ -664,7 +667,7 @@ const CajaTab: React.FC<CajaTabProps> = ({ salonId, user }) => {
     if (!salonId) return;
     try {
       const { data } = await api.get(`/salones/${salonId}/caja/cierres?estado=ABIERTA&limit=0`);
-      setAbiertas(data?.data?.data ?? []);
+      setAbiertas(parseCajaList(data).rows);
     } catch {
       setAbiertas([]);
     }
