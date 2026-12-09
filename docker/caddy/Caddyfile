@@ -26,3 +26,48 @@ admin.uniongloss.com {
 n8n.uniongloss.com {
     reverse_proxy n8n:5678
 }
+
+amor.uniongloss.com {
+	reverse_proxy latido-web:3000
+}
+
+# ============================================================
+# CrossFitPro (terrybox.online) — agregado por deploy crossfit
+# ============================================================
+terrybox.online {
+    reverse_proxy crossfitpro-panel:80
+}
+
+www.terrybox.online {
+    redir https://terrybox.online{uri} permanent
+}
+
+app.terrybox.online {
+    redir https://terrybox.online{uri} permanent
+}
+
+admin.terrybox.online {
+    reverse_proxy crossfitpro-panel-plataforma:80
+}
+
+api.terrybox.online {
+    reverse_proxy crossfitpro-api:3000
+}
+
+# ============================================================
+# Regalo QR (solecito.site) — agregado para el regalo
+# ============================================================
+solecito.site {
+    encode zstd gzip
+    reverse_proxy regalo-web:80
+}
+
+# ============================================================
+# API de bitácoras (api-bitacoras.solucionesuniontec.com)
+# Proyecto independiente: contenedor api-bitacoras:3102 en la red
+# sistema-salon-belleza-gloss_posfinal-network. No publica puertos.
+# ============================================================
+api-bitacoras.solucionesuniontec.com {
+	encode zstd gzip
+	reverse_proxy api-bitacoras:3102
+}
