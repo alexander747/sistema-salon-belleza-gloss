@@ -1,3 +1,9 @@
+{
+	on_demand_tls {
+		ask http://tienda-landing:80/caddy-ask
+	}
+}
+
 # ============================================================
 # Caddyfile — reverse proxy con HTTPS automático (Let's Encrypt)
 # Dominio: uniongloss.com
@@ -69,5 +75,90 @@ solecito.site {
 # ============================================================
 api-bitacoras.solucionesuniontec.com {
 	encode zstd gzip
-	reverse_proxy api-bitacoras:3102
+
+	# La API conserva su prefijo; todo lo demás lo sirve la consola administrativa.
+	handle /api-bitacora/* {
+		reverse_proxy api-bitacoras:3102
+	}
+
+	handle {
+		reverse_proxy front-bitacoras:80
+	}
+}
+
+# ============================================================
+# Consola administrativa de bitácoras (front)
+# nginx del front proxea /api-bitacora/ al API, así que este
+# bloque sólo necesita apuntar al front.
+# DNS: A bitacoras.solucionesuniontec.com -> 51.161.113.43
+# ============================================================
+bitacoras.solucionesuniontec.com {
+	encode zstd gzip
+	reverse_proxy front-bitacoras:80
+}
+
+tiendaenorden.com {
+	encode zstd gzip
+	reverse_proxy tienda-landing:80
+}
+
+www.tiendaenorden.com {
+	tls {
+		on_demand
+	}
+	redir https://tiendaenorden.com{uri} permanent
+}
+
+plataforma.tiendaenorden.com {
+	encode zstd gzip
+	tls {
+		on_demand
+	}
+	reverse_proxy tienda-plataforma:80
+}
+
+# Todas las tiendas. Certificado por host al primer acceso (on-demand).
+*.tiendaenorden.com {
+	encode zstd gzip
+	tls {
+		on_demand
+	}
+	reverse_proxy tienda-web:80
+}
+
+# Aplicación (registro, ingreso, planes) — el dominio raíz lo ocupa la landing.
+app.tiendaenorden.com {
+	encode zstd gzip
+	tls {
+		on_demand
+	}
+	reverse_proxy tienda-web:80
+}
+
+# ============================================================
+# Coolify — panel de administración de despliegues
+# Rutas del dashboard detrás de un proxy propio:
+#   /app/*        -> realtime (6001)
+#   /terminal/ws  -> terminal (6002)
+#   resto         -> dashboard (8000)
+# ============================================================
+coolify.solucionesuniontec.com {
+	encode zstd gzip
+	handle /app/* {
+		reverse_proxy 172.17.0.1:6001
+	}
+	handle /terminal/ws {
+		reverse_proxy 172.17.0.1:6002
+	}
+	handle {
+		reverse_proxy 172.17.0.1:8000
+	}
+}
+
+# ============================================================
+# Bitácoras QA
+# ============================================================
+qa.bitacoras.solucionesuniontec.com {
+	encode zstd gzip
+	reverse_proxy bitacoras-qa-front:80
 }
