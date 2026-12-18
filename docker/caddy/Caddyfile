@@ -175,3 +175,22 @@ admin.qa.uniongloss.com {
 	encode zstd gzip
 	reverse_proxy salon-qa-superadmin:81
 }
+
+# ============================================================
+# CrossFitPro QA
+# ============================================================
+
+qa.terrybox.online {
+	encode zstd gzip
+	reverse_proxy crossfit-qa-panel:80
+}
+
+admin.qa.terrybox.online {
+	encode zstd gzip
+	reverse_proxy crossfit-qa-plataforma:80
+}
+
+api.qa.terrybox.online {
+	encode zstd gzip
+	reverse_proxy crossfit-qa-api:3000
+}
