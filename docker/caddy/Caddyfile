@@ -201,6 +201,9 @@ api.qa.terrybox.online {
 
 qa.tiendaenorden.com {
 	encode zstd gzip
+	tls {
+		on_demand
+	}
 	reverse_proxy tienda-qa-landing:80
 }
 
