@@ -194,3 +194,36 @@ api.qa.terrybox.online {
 	encode zstd gzip
 	reverse_proxy crossfit-qa-api:3000
 }
+
+# ============================================================
+# Tienda en Orden QA
+# ============================================================
+
+qa.tiendaenorden.com {
+	encode zstd gzip
+	reverse_proxy tienda-qa-landing:80
+}
+
+plataforma.qa.tiendaenorden.com {
+	encode zstd gzip
+	tls {
+		on_demand
+	}
+	reverse_proxy tienda-qa-plataforma:80
+}
+
+app.qa.tiendaenorden.com {
+	encode zstd gzip
+	tls {
+		on_demand
+	}
+	reverse_proxy tienda-qa-web:80
+}
+
+*.qa.tiendaenorden.com {
+	encode zstd gzip
+	tls {
+		on_demand
+	}
+	reverse_proxy tienda-qa-web:80
+}
