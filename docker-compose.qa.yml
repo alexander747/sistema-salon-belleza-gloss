@@ -54,7 +54,7 @@ services:
     networks:
       - interna
 
-  dashboard:
+  salon-qa-dashboard:
     build:
       context: .
       dockerfile: apps/pos-dashboard/Dockerfile.prod
@@ -68,7 +68,7 @@ services:
         aliases:
           - salon-qa-dashboard
 
-  superadmin:
+  salon-qa-superadmin:
     build:
       context: .
       dockerfile: apps/superadmin/Dockerfile.prod
