@@ -227,3 +227,19 @@ app.qa.tiendaenorden.com {
 	}
 	reverse_proxy tienda-qa-web:80
 }
+
+# ============================================================
+# Regalo QR QA
+# ============================================================
+qa.solecito.site {
+	encode zstd gzip
+	reverse_proxy regalo-qa-web:80
+}
+
+# ============================================================
+# Latido QA
+# ============================================================
+qa.amor.uniongloss.com {
+	encode zstd gzip
+	reverse_proxy latido-qa-web:3000
+}
