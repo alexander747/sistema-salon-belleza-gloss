@@ -135,39 +135,22 @@ services:
     networks:
       - posfinal-network
 
-  # Reverse proxy con HTTPS automático (Let's Encrypt)
-  caddy:
-    image: caddy:2-alpine
-    container_name: posfinal-caddy
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - dashboard
-      - superadmin
-      - api
-      - n8n
-      - phpmyadmin
-    networks:
-      - posfinal-network
-      - crossfitpro_default
 
 volumes:
+  # Volúmenes existentes de producción: nombres fijos para conservar los datos
+  # cuando el stack lo despliega Coolify (que usa otro nombre de proyecto).
   mysql_data:
+    external: true
+    name: sistema-salon-belleza-gloss_mysql_data
   n8n_data:
-  caddy_data:
-  caddy_config:
+    external: true
+    name: sistema-salon-belleza-gloss_n8n_data
 
 networks:
+  # Red compartida de la VPS (Caddy + apps). Debe existir antes del deploy.
   posfinal-network:
-    driver: bridge
-  # Red del proyecto CrossFitPro (otra app en la misma VPS). El Caddy sirve
-  # terrybox.online apuntando a esos contenedores; declararla aca evita que la
-  # conexion se pierda cada vez que el deploy recrea el contenedor del caddy.
+    external: true
+    name: sistema-salon-belleza-gloss_posfinal-network
   crossfitpro_default:
     external: true
+    name: crossfitpro_default

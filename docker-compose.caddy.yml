@@ -1,0 +1,37 @@
+# ============================================================
+# Caddy compartido de la VPS (edge 80/443)
+# Desplegado por Coolify (app caddy, environment production).
+# Monta el Caddyfile del repo y conserva certificados/config en los
+# volúmenes existentes. Se une a las redes compartidas con las apps.
+# ============================================================
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: posfinal-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - posfinal-network
+      - crossfitpro_default
+
+volumes:
+  caddy_data:
+    external: true
+    name: sistema-salon-belleza-gloss_caddy_data
+  caddy_config:
+    external: true
+    name: sistema-salon-belleza-gloss_caddy_config
+
+networks:
+  posfinal-network:
+    external: true
+    name: sistema-salon-belleza-gloss_posfinal-network
+  crossfitpro_default:
+    external: true
+    name: crossfitpro_default

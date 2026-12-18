@@ -61,6 +61,8 @@ jobs:
         run: npx tsc --noEmit
 
   deploy:
+    # Desactivado: producción ahora la despliega Coolify.
+    if: false
     needs: verify
     runs-on: ubuntu-latest
     steps:
