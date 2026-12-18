@@ -162,3 +162,16 @@ qa.bitacoras.solucionesuniontec.com {
 	encode zstd gzip
 	reverse_proxy bitacoras-qa-front:80
 }
+
+# ============================================================
+# Salón QA
+# ============================================================
+qa.uniongloss.com {
+	encode zstd gzip
+	reverse_proxy salon-qa-dashboard:80
+}
+
+admin.qa.uniongloss.com {
+	encode zstd gzip
+	reverse_proxy salon-qa-superadmin:81
+}
