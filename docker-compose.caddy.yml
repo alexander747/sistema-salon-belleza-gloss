@@ -13,7 +13,9 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Ruta absoluta del host: Coolify ejecuta el compose desde su propio
+      # directorio y no copia archivos relativos del repo.
+      - /home/ubuntu/sistema-salon-belleza-gloss/docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     networks:
