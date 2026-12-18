@@ -1,0 +1,94 @@
+name: posfinal-qa
+
+# Pila de QA del salón: api + mysql + dashboard + superadmin aislados.
+# Dominios: qa.uniongloss.com (dashboard) y admin.qa.uniongloss.com (superadmin).
+# El TLS y el ruteo los resuelve el Caddy compartido (aliases salon-qa-*).
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: posfinal-qa-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?define MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: salon_saas
+      MYSQL_USER: posfinal
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?define MYSQL_PASSWORD}
+    volumes:
+      - mysql_qa_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    command:
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - interna
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.prod
+    container_name: posfinal-qa-api
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - TZ=America/Bogota
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_USERNAME=posfinal
+      - DB_PASSWORD=${MYSQL_PASSWORD:?define MYSQL_PASSWORD}
+      - DB_DATABASE=salon_saas
+      - DB_SYNCHRONIZE=true
+      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:?define JWT_ACCESS_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?define JWT_REFRESH_SECRET}
+      - API_KEY=${API_KEY:?define API_KEY}
+      - PORT=3001
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - interna
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: apps/pos-dashboard/Dockerfile.prod
+    container_name: posfinal-qa-dashboard
+    restart: unless-stopped
+    depends_on:
+      - api
+    networks:
+      interna: {}
+      proxy:
+        aliases:
+          - salon-qa-dashboard
+
+  superadmin:
+    build:
+      context: .
+      dockerfile: apps/superadmin/Dockerfile.prod
+    container_name: posfinal-qa-superadmin
+    restart: unless-stopped
+    depends_on:
+      - api
+    networks:
+      interna: {}
+      proxy:
+        aliases:
+          - salon-qa-superadmin
+
+volumes:
+  mysql_qa_data:
+    name: posfinal_qa_mysql_data
+
+networks:
+  interna:
+    driver: bridge
+  proxy:
+    name: ${RED_PROXY:-sistema-salon-belleza-gloss_posfinal-network}
+    external: true
